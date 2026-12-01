@@ -94,6 +94,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
     implementation("androidx.navigation:navigation-compose:2.8.2")
 
+    // Compose for TV：TV 端界面（焦点缩放/描边/发光 Surface、Button 等）基于此库
+    implementation("androidx.tv:tv-material:1.0.0")
+
     implementation("io.coil-kt:coil-compose:2.7.0")
 
     // ExoPlayer 内核 (Media3): HLS 由 hls 模块, FLV/TS 由 extractor 的 FlvExtractor/TsExtractor 支持

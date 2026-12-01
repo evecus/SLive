@@ -93,7 +93,7 @@ fun AccountScreen(
                     val text = context.contentResolver.openInputStream(uri)?.use {
                         it.readBytes().toString(Charsets.UTF_8)
                     } ?: ""
-                    saveCookie(context, platform, CookieText.normalize(text), snackbar)
+                    saveCookie(context, platform, CookieText.normalize(text)) { snackbar.showSnackbar(it) }
                 } catch (e: Exception) {
                     snackbar.showSnackbar("导入失败：${e.message}")
                 }
@@ -255,7 +255,7 @@ fun AccountScreen(
                     val platformToSave = platform
                     editingPlatform = null
                     scope.launch {
-                        saveCookie(context, platformToSave, CookieText.normalize(text), snackbar)
+                        saveCookie(context, platformToSave, CookieText.normalize(text)) { snackbar.showSnackbar(it) }
                     }
                 }) { Text("保存") }
             },
@@ -303,7 +303,7 @@ fun AccountScreen(
                     val platformToClear = platform
                     clearingPlatform = null
                     scope.launch {
-                        saveCookie(context, platformToClear, "", snackbar)
+                        saveCookie(context, platformToClear, "") { snackbar.showSnackbar(it) }
                     }
                 }) { Text("清除") }
             },
@@ -315,18 +315,18 @@ fun AccountScreen(
 }
 
 /** 保存（或清除）Cookie 并弹出与 Flutter 一致的结果提示 */
-private suspend fun saveCookie(
+internal suspend fun saveCookie(
     context: android.content.Context,
     platform: String,
     cookie: String,
-    snackbar: SnackbarHostState,
+    notify: suspend (String) -> Unit,
 ) {
     if (platform == "douyin") {
         SettingsStore.setDouyinCookie(context, cookie)
-        snackbar.showSnackbar(douyinSaveHint(cookie))
+        notify(douyinSaveHint(cookie))
     } else {
         SettingsStore.setKuaishouCookie(context, cookie)
-        snackbar.showSnackbar(kuaishouSaveHint(cookie))
+        notify(kuaishouSaveHint(cookie))
     }
 }
 
@@ -352,7 +352,7 @@ private fun kuaishouSaveHint(cookie: String): String = when {
 }
 
 /** 账号管理页抖音行的状态文案（对齐 Flutter getDouyinCookieSummaryText） */
-private fun douyinSummary(cookie: String): String = when {
+internal fun douyinSummary(cookie: String): String = when {
     cookie.isBlank() -> "使用默认 ttwid，搜索受限时可配置完整 Cookie"
     else -> {
         val expiry = CookieText.douyinExpiresAt(cookie)
@@ -365,7 +365,7 @@ private fun douyinSummary(cookie: String): String = when {
 }
 
 /** 账号管理页快手行的状态文案（对齐 Flutter getKuaishouCookieSummaryText） */
-private fun kuaishouSummary(cookie: String): String = when {
+internal fun kuaishouSummary(cookie: String): String = when {
     cookie.isBlank() -> "建议配置 Cookie，用于搜索和弹幕"
     else -> "已配置 Cookie（${cookie.length} 字符），有效期无法判断"
 }

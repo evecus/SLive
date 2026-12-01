@@ -77,21 +77,43 @@ import com.silm.live.ui.focusClickable
 import com.silm.live.ui.tvFocusHighlight
 
 /** 筛选项：platformId == null 表示「全部」 */
-private data class PlatformTab(val platformId: String?, val label: String)
+internal data class PlatformTab(val platformId: String?, val label: String)
 
 /** 平台显示名："抖音直播" -> "抖音" */
-private fun platformLabel(platformId: String): String =
+internal fun platformLabel(platformId: String): String =
     SiteManager.byId(platformId)?.name?.removeSuffix("直播") ?: platformId
 
 /**
  * 「全部」+ 当前关注里实际存在的平台。
  * 平台次序取设置页的「直播平台排序」（与搜索页一致），未知平台排在最后。
  */
-private fun buildPlatformTabs(follows: List<FollowItem>, platformOrder: List<String>): List<PlatformTab> {
+internal fun buildPlatformTabs(follows: List<FollowItem>, platformOrder: List<String>): List<PlatformTab> {
     val present = follows.map { it.platform }.toSet()
     val ordered = platformOrder.filter { it in present } +
         present.filter { it !in platformOrder }.sorted()
     return listOf(PlatformTab(null, "全部")) + ordered.map { PlatformTab(it, platformLabel(it)) }
+}
+
+
+/** 进入关注页自动刷新 + 定时刷新（手机/平板/TV 共用） */
+@Composable
+internal fun FollowRefreshEffects(viewModel: FollowViewModel) {
+    // 进入关注页：开关开启时才自动请求开播状态（每个 ViewModel 只做一次）
+    LaunchedEffect(Unit) { viewModel.refreshOnEnter() }
+
+    // 定时刷新：开关开启且间隔 > 0 时，仅在关注页可见（RESUMED）期间运行
+    val autoRefresh by SettingsStore.followAutoRefresh(LocalContext.current).collectAsState(initial = true)
+    val refreshMinutes by SettingsStore.followRefreshMinutes(LocalContext.current).collectAsState(initial = 15)
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    LaunchedEffect(autoRefresh, refreshMinutes, lifecycleOwner) {
+        if (!autoRefresh || refreshMinutes <= 0) return@LaunchedEffect
+        lifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                kotlinx.coroutines.delay(refreshMinutes * 60_000L)
+                viewModel.refresh()
+            }
+        }
+    }
 }
 
 /**
@@ -114,22 +136,7 @@ fun FollowScreen(
     val liveStatus by viewModel.liveStatus.collectAsState()
     val refreshing by viewModel.refreshing.collectAsState()
 
-    // 进入关注页：开关开启时才自动请求开播状态（每个 ViewModel 只做一次）
-    LaunchedEffect(Unit) { viewModel.refreshOnEnter() }
-
-    // 定时刷新：开关开启且间隔 > 0 时，仅在关注页可见（RESUMED）期间运行
-    val autoRefresh by SettingsStore.followAutoRefresh(LocalContext.current).collectAsState(initial = true)
-    val refreshMinutes by SettingsStore.followRefreshMinutes(LocalContext.current).collectAsState(initial = 15)
-    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
-    LaunchedEffect(autoRefresh, refreshMinutes, lifecycleOwner) {
-        if (!autoRefresh || refreshMinutes <= 0) return@LaunchedEffect
-        lifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
-            while (true) {
-                kotlinx.coroutines.delay(refreshMinutes * 60_000L)
-                viewModel.refresh()
-            }
-        }
-    }
+    FollowRefreshEffects(viewModel)
 
     // null = 全部，否则为平台 id
     var filter by remember { mutableStateOf<String?>(null) }

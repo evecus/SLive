@@ -24,6 +24,12 @@ import com.silm.live.ui.search.SearchScreen
 import com.silm.live.ui.settings.SettingsScreen
 import com.silm.live.ui.sync.SyncScreen
 import com.silm.live.ui.theme.SilmTheme
+import com.silm.live.ui.tv.TvAccountScreen
+import com.silm.live.ui.tv.TvFollowScreen
+import com.silm.live.ui.tv.TvSearchScreen
+import com.silm.live.ui.tv.TvSettingsScreen
+import com.silm.live.ui.tv.TvSyncScreen
+import com.silm.live.ui.tv.TvTheme
 
 /**
  * 应用外壳：
@@ -54,6 +60,8 @@ fun SilmApp(initialLink: String? = null) {
             }
         }
 
+        val isTv = layout == AppLayout.TV
+        val appBody: @Composable () -> Unit = {
         Scaffold(modifier = Modifier.fillMaxSize()) { padding ->
             NavHost(
                 navController = navController,
@@ -63,7 +71,13 @@ fun SilmApp(initialLink: String? = null) {
                     .padding(bottom = padding.calculateBottomPadding())
             ) {
                 composable("follow") {
-                    FollowScreen(
+                    if (isTv) TvFollowScreen(
+                        onOpenRoom = { platform, roomId ->
+                            navController.navigate("player/$platform/${Uri.encode(roomId)}")
+                        },
+                        onOpenSettings = { navController.navigate("settings") },
+                        onOpenSearch = { navController.navigate("search") },
+                    ) else FollowScreen(
                         layout = layout,
                         onOpenRoom = { platform, roomId ->
                             navController.navigate("player/$platform/${Uri.encode(roomId)}")
@@ -73,7 +87,12 @@ fun SilmApp(initialLink: String? = null) {
                     )
                 }
                 composable("search") {
-                    SearchScreen(
+                    if (isTv) TvSearchScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenRoom = { platform, roomId ->
+                            navController.navigate("player/$platform/${Uri.encode(roomId)}")
+                        },
+                    ) else SearchScreen(
                         layout = layout,
                         onBack = { navController.popBackStack() },
                         onOpenRoom = { platform, roomId ->
@@ -82,7 +101,14 @@ fun SilmApp(initialLink: String? = null) {
                     )
                 }
                 composable("settings") {
-                    SettingsScreen(
+                    if (isTv) TvSettingsScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenSync = { navController.navigate("sync") },
+                        onOpenAccount = { navController.navigate("account") },
+                        onOpenRoom = { platform, roomId ->
+                            navController.navigate("player/$platform/${Uri.encode(roomId)}")
+                        },
+                    ) else SettingsScreen(
                         layout = layout,
                         onBack = { navController.popBackStack() },
                         onOpenSync = { navController.navigate("sync") },
@@ -93,13 +119,17 @@ fun SilmApp(initialLink: String? = null) {
                     )
                 }
                 composable("account") {
-                    AccountScreen(
+                    if (isTv) TvAccountScreen(
+                        onBack = { navController.popBackStack() },
+                    ) else AccountScreen(
                         layout = layout,
                         onBack = { navController.popBackStack() },
                     )
                 }
                 composable("sync") {
-                    SyncScreen(
+                    if (isTv) TvSyncScreen(
+                        onBack = { navController.popBackStack() },
+                    ) else SyncScreen(
                         layout = layout,
                         onBack = { navController.popBackStack() },
                     )
@@ -124,5 +154,8 @@ fun SilmApp(initialLink: String? = null) {
                 }
             }
         }
+        }
+        // TV 端界面基于 Compose for TV (tv-material)，需要 TV 的 MaterialTheme
+        if (isTv) TvTheme { appBody() } else appBody()
     }
 }

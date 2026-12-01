@@ -72,7 +72,6 @@ import com.silm.live.core.SiteManager
 import com.silm.live.data.SettingsStore
 import com.silm.live.ui.AppLayout
 import com.silm.live.ui.PhonePlayOrientation
-import com.silm.live.ui.tvFocusHighlight
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -382,18 +381,31 @@ fun PlayerScreen(
 
         // 弹幕状态一次性提示（仅在状态变化时短暂显示 2.5s，不常驻）
         danmakuToast?.let { msg ->
-            Surface(
-                color = Color.Black.copy(alpha = 0.6f),
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 56.dp)
-            ) {
-                Text(
+            if (isTv) {
+                androidx.tv.material3.Text(
                     text = msg,
+                    style = com.silm.live.ui.tv.TvType.Label,
                     color = Color.White,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 40.dp)
+                        .background(Color(0xCC0F1420), androidx.compose.foundation.shape.RoundedCornerShape(50))
+                        .padding(horizontal = 24.dp, vertical = 10.dp)
                 )
+            } else {
+                Surface(
+                    color = Color.Black.copy(alpha = 0.6f),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 56.dp)
+                ) {
+                    Text(
+                        text = msg,
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
             }
         }
 
@@ -408,7 +420,29 @@ fun PlayerScreen(
         }
 
         // 错误浮层（常驻显示，不受控制层隐藏影响）
-        if (error != null) {
+        if (error != null && isTv) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(32.dp)
+                    .background(Color(0xE60F1420), androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                    .padding(horizontal = 48.dp, vertical = 36.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                androidx.tv.material3.Text(
+                    error ?: "",
+                    style = com.silm.live.ui.tv.TvType.Heading,
+                    color = Color.White,
+                )
+                Spacer(Modifier.height(20.dp))
+                com.silm.live.ui.tv.TvTextButton(
+                    label = "重试",
+                    kind = com.silm.live.ui.tv.TvButtonKind.Primary,
+                    onClick = { viewModel.load() },
+                    modifier = Modifier.focusRequester(retryFocus),
+                )
+            }
+        } else if (error != null) {
             Surface(
                 color = Color.Black.copy(alpha = 0.6f),
                 modifier = Modifier
@@ -424,9 +458,6 @@ fun PlayerScreen(
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
                         onClick = { viewModel.load() },
-                        modifier = Modifier
-                            .focusRequester(retryFocus)
-                            .tvFocusHighlight(isTv, cornerRadius = 20.dp)
                     ) {
                         Text("重试", color = Color.White)
                     }
@@ -548,7 +579,6 @@ fun PlayerScreen(
                 Spacer(Modifier.weight(1f))
                 IconButton(
                     onClick = { viewModel.toggleDanmaku() },
-                    modifier = Modifier.tvFocusHighlight(isTv, cornerRadius = 20.dp)
                 ) {
                     Icon(
                         if (danmakuEnabled) Icons.Filled.Dehaze else Icons.Filled.HideImage,
@@ -558,7 +588,6 @@ fun PlayerScreen(
                 }
                 IconButton(
                     onClick = { viewModel.toggleFollow() },
-                    modifier = Modifier.tvFocusHighlight(isTv, cornerRadius = 20.dp)
                 ) {
                     Icon(
                         if (isFollowed) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
@@ -575,13 +604,13 @@ fun PlayerScreen(
 fun QualitySelector(
     qualities: List<String>,
     selected: String?,
-    tv: Boolean = false,
+    @Suppress("UNUSED_PARAMETER") tv: Boolean = false,
     onExpandedChange: (Boolean) -> Unit = {},
     onSelect: (String) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     LaunchedEffect(expanded) { onExpandedChange(expanded) }
-    Box(modifier = Modifier.tvFocusHighlight(tv, cornerRadius = 18.dp)) {
+    Box {
         OutlinedButton(onClick = { expanded = true }) {
             Text(selected ?: "清晰度", style = MaterialTheme.typography.labelMedium)
         }
@@ -589,9 +618,6 @@ fun QualitySelector(
             qualities.forEach { q ->
                 DropdownMenuItem(
                     text = { Text(q) },
-                    modifier = Modifier.tvFocusHighlight(
-                        tv, scale = 1.0f, cornerRadius = 8.dp, // 菜单窗口小, 不缩放避免边缘裁剪
-                    ),
                     onClick = {
                         expanded = false
                         onSelect(q)
