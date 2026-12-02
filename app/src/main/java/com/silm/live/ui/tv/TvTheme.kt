@@ -7,6 +7,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -55,9 +59,18 @@ object TvType {
     val Caption = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Normal, lineHeight = 21.sp)
 }
 
+/**
+ * TV 界面整体缩放系数：dp 与 sp 同比缩放（1.0 = 原尺寸）。
+ * 觉得偏大/偏小只需改这一个值，所有 TV 界面（含对话框、播放控制层）一起变化。
+ */
+const val TV_UI_SCALE = 0.75f
+
 /** Compose for TV 的 MaterialTheme（Surface / Button 等 tv-material 组件依赖它） */
 @Composable
 fun TvTheme(content: @Composable () -> Unit) {
+    val base = LocalDensity.current
+    val scaled = remember(base) { Density(base.density * TV_UI_SCALE, base.fontScale) }
+    CompositionLocalProvider(LocalDensity provides scaled) {
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = TvColors.Accent,
@@ -69,6 +82,7 @@ fun TvTheme(content: @Composable () -> Unit) {
         ),
         content = content,
     )
+    }
 }
 
 /** TV 页面底板：自上而下的深色渐变 + 左上角淡淡的品牌色光晕 */
