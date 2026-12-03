@@ -1,10 +1,10 @@
-# 简播（silm-live）
+# SLive（slive）
 
 用 **Jetpack Compose** 重写的多平台直播客户端，接口逻辑移植自开源项目
 [dart_simple_live](https://github.com/simple-live/simple_live)，仅供学习交流使用。
 
-- 包名：`com.silm.live`
-- 应用名：简播
+- 包名：`com.slive`
+- 应用名：SLive
 - 播放内核：IjkPlayer（GSY 完整 ffmpeg，arm64-v8a）
 
 ## 功能
@@ -52,10 +52,10 @@ Artifacts 中下载 APK。
 
 ## 工程结构
 
-- `app/src/main/java/com/silm/live/core/` — 平台核心（HTTP/模型/站点实现/TARS/protobuf/签名）
-- `app/src/main/java/com/silm/live/danmaku/` — 各平台弹幕协议
-- `app/src/main/java/com/silm/live/data/` — 关注数据存储
-- `app/src/main/java/com/silm/live/ui/` — 关注 / 播放 / 设置页面与弹幕渲染
+- `app/src/main/java/com/slive/core/` — 平台核心（HTTP/模型/站点实现/TARS/protobuf/签名）
+- `app/src/main/java/com/slive/danmaku/` — 各平台弹幕协议
+- `app/src/main/java/com/slive/data/` — 关注数据存储
+- `app/src/main/java/com/slive/ui/` — 关注 / 播放 / 设置页面与弹幕渲染
 - `app/src/main/assets/*.js` — 斗鱼 crypto-js、抖音 a_bogus / MSSDK 签名脚本
 
 ## 免责声明

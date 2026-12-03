@@ -5,16 +5,16 @@ plugins {
 }
 
 android {
-    namespace = "com.silm.live"
+    namespace = "com.slive"
     // media3 1.11.x 的 aar-metadata 要求 minCompileSdk=36
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.silm.live"
+        applicationId = "com.slive"
         minSdk = 26
         targetSdk = 35
-        versionCode = 114
-        versionName = "1.1.4"
+        versionCode = 100
+        versionName = "1.0.0"
 
         // 只打包 arm64-v8a 与 armeabi-v7a 两种架构（同一个 APK 内包含两套 so）
         ndk {

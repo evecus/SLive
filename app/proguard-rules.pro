@@ -1,4 +1,4 @@
-# ===== 简播 release 精简规则 =====
+# ===== SLive release 精简规则 =====
 
 # Kotlin / Coroutines
 -keepclassmembers class kotlinx.coroutines.** { *; }
@@ -26,7 +26,7 @@
 -dontwarn androidx.compose.**
 
 # WebView evaluateJavascript 无 JSInterface 注解需求；保留引擎类名便于排查
--keep class com.silm.live.core.sign.JsSignEngine { *; }
+-keep class com.slive.core.sign.JsSignEngine { *; }
 
 # 模型与 JSON 手工解析，无 Gson 反射；保留 core 数据类字段名非必须
 # 若后续加序列化库再补充 -keep

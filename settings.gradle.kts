@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "silm-live"
+rootProject.name = "slive"
 include(":app")
