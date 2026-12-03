@@ -518,7 +518,7 @@ fun PlayerScreen(
                 listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent)
             )
             val glass = Color.White.copy(alpha = 0.16f)
-            // 顶部：渐变底 + 返回 + 标题/主播/在线人数 + 清晰度
+            // 顶部：渐变底 + 返回 + 主播名
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -540,64 +540,17 @@ fun PlayerScreen(
                     )
                 }
                 Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        detail?.title ?: SiteManager.byId(platform)?.name ?: "直播间",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "${detail?.userName ?: ""} · ${SiteManager.byId(platform)?.name ?: platform}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.75f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        if (online > 0) {
-                            Spacer(Modifier.width(8.dp))
-                            Row(
-                                modifier = Modifier
-                                    .background(
-                                        Color(0xFF4FC3F7).copy(alpha = 0.22f),
-                                        androidx.compose.foundation.shape.RoundedCornerShape(50)
-                                    )
-                                    .padding(horizontal = 8.dp, vertical = 1.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    Modifier
-                                        .size(6.dp)
-                                        .background(Color(0xFF2ECC71), androidx.compose.foundation.shape.CircleShape)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    "在线 ${formatOnline(online)}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFF8FDBFF)
-                                )
-                            }
-                        }
-                    }
-                }
-                // 清晰度
-                QualitySelector(
-                    qualities = qualities.map { it.quality },
-                    selected = selectedQuality?.quality,
-                    tv = isTv,
-                    onExpandedChange = { menuOpen = it },
-                    onSelect = { name ->
-                        qualities.firstOrNull { it.quality == name }?.let {
-                            viewModel.selectQuality(it)
-                        }
-                    }
+                Text(
+                    detail?.userName ?: SiteManager.byId(platform)?.name ?: "直播间",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
             }
 
-            // 底部：渐变底 + 弹幕开关 + 关注（半透明圆形按钮）
+            // 底部：渐变底 + 清晰度 + 弹幕开关 + 关注（半透明圆形按钮）
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -636,6 +589,17 @@ fun PlayerScreen(
                         tint = if (isFollowed) Color(0xFFFF6B9D) else Color.White
                     )
                 }
+                // 清晰度
+                QualitySelector(
+                    qualities = qualities.map { it.quality },
+                    selected = selectedQuality?.quality,
+                    onExpandedChange = { menuOpen = it },
+                    onSelect = { name ->
+                        qualities.firstOrNull { it.quality == name }?.let {
+                            viewModel.selectQuality(it)
+                        }
+                    }
+                )
             }
         }
     }

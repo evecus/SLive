@@ -3,6 +3,7 @@ package com.silm.live.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -57,23 +58,49 @@ fun SilmCard(
     )
 }
 
-/** 可点击卡片（关注项 / 搜索结果） */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+/**
+ * 可点击卡片（关注项 / 搜索结果）。
+ * [onLongClick] 不为 null 时启用长按（如关注项的 置顶/删除 操作弹窗），
+ * 此时改用普通 Card + combinedClickable 实现（Material3 Card 的 onClick 不支持长按）。
+ */
+@OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.foundation.ExperimentalFoundationApi::class
+)
 @Composable
 fun SilmClickCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Card(
-        onClick = onClick,
-        modifier = modifier,
-        shape = MaterialTheme.shapes.large,
-        colors = silmCardColors(),
-        border = silmCardBorder(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp, pressedElevation = 2.dp),
-        content = content,
-    )
+    if (onLongClick == null) {
+        Card(
+            onClick = onClick,
+            modifier = modifier,
+            shape = MaterialTheme.shapes.large,
+            colors = silmCardColors(),
+            border = silmCardBorder(),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp, pressedElevation = 2.dp),
+            content = content,
+        )
+    } else {
+        Card(
+            modifier = modifier,
+            shape = MaterialTheme.shapes.large,
+            colors = silmCardColors(),
+            border = silmCardBorder(),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp, pressedElevation = 2.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            ) {
+                Column(content = content)
+            }
+        }
+    }
 }
 
 /** 圆形头像：直播中带绿色光环（环与头像之间留 2dp 间隙） */

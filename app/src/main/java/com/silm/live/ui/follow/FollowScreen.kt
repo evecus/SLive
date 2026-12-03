@@ -28,12 +28,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -41,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -399,7 +398,7 @@ private fun FollowList(
     }
 }
 
-/** 关注卡片：头像（直播中绿色光环）+ 主播名 + 状态/平台标签 + 直播标题 + 置顶/删除 */
+/** 关注卡片：头像（直播中绿色光环）+ 主播名 + 状态/平台标签 + 直播标题；长按弹出 置顶/删除 操作弹窗 */
 @Composable
 fun FollowItemCard(
     item: FollowItem,
@@ -409,11 +408,16 @@ fun FollowItemCard(
     onDelete: () -> Unit,
 ) {
     val platformName = platformLabel(item.platform)
-    SilmClickCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    var showActions by remember { mutableStateOf(false) }
+    SilmClickCard(
+        onClick = onClick,
+        onLongClick = { showActions = true },
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+                .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             LiveAvatar(model = item.avatar, isLive = isLive, size = 60.dp)
@@ -439,22 +443,37 @@ fun FollowItemCard(
                     )
                 }
             }
-            IconButton(onClick = onToggleTop, modifier = Modifier.size(40.dp)) {
-                Icon(
-                    if (item.top) Icons.Filled.Star else Icons.Filled.StarBorder,
-                    contentDescription = "置顶",
-                    tint = if (item.top) Color(0xFFF5A623) else MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-            IconButton(onClick = onDelete, modifier = Modifier.size(40.dp)) {
-                Icon(
-                    Icons.Filled.Delete,
-                    contentDescription = "删除",
-                    tint = MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
         }
+    }
+
+    // 长按操作弹窗：置顶 / 删除（替代卡片上原有的星标与垃圾桶图标）
+    if (showActions) {
+        AlertDialog(
+            onDismissRequest = { showActions = false },
+            title = {
+                Text(
+                    item.userName,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            text = { Text(platformName) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showActions = false
+                    onToggleTop()
+                }) {
+                    Text(if (item.top) "取消置顶" else "置顶")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showActions = false
+                    onDelete()
+                }) {
+                    Text("删除", color = MaterialTheme.colorScheme.error)
+                }
+            }
+        )
     }
 }
