@@ -48,7 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.slive.core.CookieText
 import com.slive.data.SettingsStore
 import com.slive.ui.AppLayout
-import com.slive.ui.components.SilmClickCard
+import com.slive.ui.components.SliveClickCard
 import com.slive.ui.focusClickable
 import kotlinx.coroutines.launch
 
@@ -139,7 +139,7 @@ fun AccountScreen(
                 "kuaishou" to Triple("快手直播", "手动粘贴 live.kuaishou.com 完整 Cookie", kuaishouCookie),
             ).forEach { (platform, info) ->
                 val (label, hint, cookie) = info
-                SilmClickCard(
+                SliveClickCard(
                     onClick = { sheetPlatform = platform },
                     modifier = Modifier
                         .fillMaxWidth()

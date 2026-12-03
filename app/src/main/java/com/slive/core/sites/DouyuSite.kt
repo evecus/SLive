@@ -149,7 +149,7 @@ class DouyuSite : LiveSite {
         val first = postH5Play(roomId, getFreshPlayArgs(roomId) + suffix)
         if (first.optInt("error", -1) == 0) return first
         val msg = first.optString("msg", "")
-        android.util.Log.w("silm", "斗鱼 getH5Play 失败($msg)，重新签名重试")
+        android.util.Log.w("slive", "斗鱼 getH5Play 失败($msg)，重新签名重试")
         return postH5Play(roomId, getFreshPlayArgs(roomId) + suffix)
     }
 

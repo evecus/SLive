@@ -64,8 +64,8 @@ import com.slive.ui.AppLayout
 import com.slive.ui.components.CenterHint
 import com.slive.ui.components.LiveAvatar
 import com.slive.ui.components.LiveStatusPill
-import com.slive.ui.components.SilmClickCard
-import com.slive.ui.components.SilmPill
+import com.slive.ui.components.SliveClickCard
+import com.slive.ui.components.SlivePill
 
 /** 筛选项：platformId == null 表示「全部」 */
 internal data class PlatformTab(val platformId: String?, val label: String)
@@ -409,7 +409,7 @@ fun FollowItemCard(
 ) {
     val platformName = platformLabel(item.platform)
     var showActions by remember { mutableStateOf(false) }
-    SilmClickCard(
+    SliveClickCard(
         onClick = onClick,
         onLongClick = { showActions = true },
         modifier = Modifier.fillMaxWidth()
@@ -431,7 +431,7 @@ fun FollowItemCard(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     LiveStatusPill(isLive)
-                    SilmPill(platformName)
+                    SlivePill(platformName)
                 }
                 if (item.title.isNotEmpty()) {
                     Text(

@@ -62,7 +62,7 @@ import com.slive.sync.SyncPeer
 import com.slive.ui.AppLayout
 import com.slive.ui.TvDialogButton
 import com.slive.ui.theme.TvBackground
-import com.slive.ui.components.SilmCard
+import com.slive.ui.components.SliveCard
 import com.slive.ui.focusClickable
 import com.slive.ui.tvFocusHighlight
 import kotlinx.coroutines.Dispatchers
@@ -199,7 +199,7 @@ fun SyncScreen(
 
                 Spacer(Modifier.height(16.dp))
 
-                SilmCard(
+                SliveCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)

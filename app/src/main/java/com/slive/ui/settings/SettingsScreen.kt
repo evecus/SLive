@@ -61,7 +61,7 @@ import com.slive.ui.DisplayMode
 import com.slive.ui.PhonePlayOrientation
 import com.slive.ui.follow.FollowViewModel
 import com.slive.ui.theme.TvBackground
-import com.slive.ui.components.SilmCard
+import com.slive.ui.components.SliveCard
 import com.slive.ui.focusClickable
 import com.slive.ui.tvFocusHighlight
 import kotlinx.coroutines.launch
@@ -173,7 +173,7 @@ fun SettingsScreen(
             }
 
             // ---------- 显示模式 ----------
-            SilmCard(
+            SliveCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -209,7 +209,7 @@ fun SettingsScreen(
             }
 
             // ---------- 直播平台排序 ----------
-            SilmCard(
+            SliveCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -275,7 +275,7 @@ fun SettingsScreen(
             }
 
             // ---------- 关注列表自动刷新 ----------
-            SilmCard(
+            SliveCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -336,7 +336,7 @@ fun SettingsScreen(
             }
 
             // ---------- 默认清晰度 ----------
-            SilmCard(
+            SliveCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -370,7 +370,7 @@ fun SettingsScreen(
 
             // ---------- 手机播放比例（仅在手机界面下显示） ----------
             if (layout == AppLayout.PHONE) {
-                SilmCard(
+                SliveCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -408,7 +408,7 @@ fun SettingsScreen(
             }
 
             // ---------- 解码方式 ----------
-            SilmCard(
+            SliveCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -440,7 +440,7 @@ fun SettingsScreen(
             }
 
             // ---------- 弹幕设置 ----------
-            SilmCard(
+            SliveCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -493,7 +493,7 @@ fun SettingsScreen(
             }
 
             // ---------- 账号管理（抖音/快手 Cookie 粘贴配置） ----------
-            SilmCard(
+            SliveCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -536,7 +536,7 @@ fun SettingsScreen(
             }
 
             // ---------- 链接解析 ----------
-            SilmCard(
+            SliveCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -599,7 +599,7 @@ fun SettingsScreen(
             }
 
             // ---------- 远程关注同步 ----------
-            SilmCard(
+            SliveCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -627,7 +627,7 @@ fun SettingsScreen(
             }
 
             // ---------- 数据同步 ----------
-            SilmCard(
+            SliveCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -644,7 +644,7 @@ fun SettingsScreen(
                     Row {
                         Button(modifier = Modifier.tvFocusHighlight(isTv, cornerRadius = 20.dp), onClick = {
                             val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.CHINA).format(Date())
-                            exportLauncher.launch("silm_follows_$ts.json")
+                            exportLauncher.launch("slive_follows_$ts.json")
                         }) {
                             Text("导出关注数据", style = buttonStyle)
                         }
@@ -659,7 +659,7 @@ fun SettingsScreen(
             }
 
             // ---------- 关于 ----------
-            SilmCard(
+            SliveCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)

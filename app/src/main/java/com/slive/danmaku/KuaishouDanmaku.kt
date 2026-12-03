@@ -155,6 +155,6 @@ class KuaishouDanmaku : BaseDanmaku() {
     }
 
     companion object {
-        private const val TAG = "silm"
+        private const val TAG = "slive"
     }
 }

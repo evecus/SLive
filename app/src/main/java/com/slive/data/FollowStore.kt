@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
 
-private val Context.dataStore by preferencesDataStore(name = "silm_live")
+private val Context.dataStore by preferencesDataStore(name = "slive_live")
 
 /** 关注的直播间 */
 data class FollowItem(

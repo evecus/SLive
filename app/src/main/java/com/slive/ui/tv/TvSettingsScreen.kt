@@ -226,7 +226,7 @@ fun TvSettingsScreen(
                         onOpenSync = onOpenSync,
                         onExport = {
                             val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.CHINA).format(Date())
-                            runCatching { exportLauncher.launch("silm_follows_$ts.json") }
+                            runCatching { exportLauncher.launch("slive_follows_$ts.json") }
                                 .onFailure { scope.launch { toast.show("当前设备没有可用的文件选择器") } }
                         },
                         onImport = {

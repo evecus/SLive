@@ -28,7 +28,7 @@ interface DanmakuClient {
 abstract class BaseDanmaku : DanmakuClient {
 
     companion object {
-        private const val TAG = "silm"
+        private const val TAG = "slive"
     }
 
     protected var onMessage: ((DanmakuMessage) -> Unit)? = null

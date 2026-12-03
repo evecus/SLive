@@ -181,7 +181,7 @@ class KuaishouSite : LiveSite {
             val urls = stringArray(data.optJSONArray("websocketUrls")).ifEmpty {
                 stringArray(data.optJSONArray("webSocketAddresses"))
             }
-            android.util.Log.i("silm", "快手 websocketinfo: result=${data.optInt("result", -1)} token=${token.isNotEmpty()} urls=${urls.size}")
+            android.util.Log.i("slive", "快手 websocketinfo: result=${data.optInt("result", -1)} token=${token.isNotEmpty()} urls=${urls.size}")
             token to urls
         } catch (e: Exception) {
             "" to emptyList()

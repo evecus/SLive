@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
  */
 object JsSignEngine {
 
-    private const val TAG = "silm"
+    private const val TAG = "slive"
 
     private val mutex = Mutex()
 

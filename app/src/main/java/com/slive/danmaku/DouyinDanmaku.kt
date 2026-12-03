@@ -21,7 +21,7 @@ class DouyinDanmakuArgs(
 class DouyinDanmaku : BaseDanmaku() {
 
     companion object {
-        private const val TAG = "silm"
+        private const val TAG = "slive"
         private const val SERVER_URL = "wss://webcast3-ws-web-lq.douyin.com/webcast/im/push/v2/"
     }
 

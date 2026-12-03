@@ -18,7 +18,7 @@ class HuyaDanmakuArgs(
 class HuyaDanmaku : BaseDanmaku() {
 
     companion object {
-        private const val TAG = "silm"
+        private const val TAG = "slive"
     }
 
     override var heartbeatIntervalMs: Long = 60_000

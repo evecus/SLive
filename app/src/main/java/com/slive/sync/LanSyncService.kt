@@ -49,9 +49,9 @@ object LanSyncService {
     const val UDP_PORT = 23235
     const val HTTP_PORT = 23234
 
-    private const val TAG = "silm-sync"
+    private const val TAG = "slive-sync"
 
-    var deviceName: String = "Silm Live"
+    var deviceName: String = "SLive"
         private set
     val deviceId: String by lazy { buildDeviceId() }
 
@@ -310,7 +310,7 @@ object LanSyncService {
 
     private fun infoJson(): JSONObject = JSONObject()
         .put("status", true)
-        .put("app", "Silm Live")
+        .put("app", "SLive")
         .put("id", deviceId)
         .put("type", "android")
         .put("name", deviceName)

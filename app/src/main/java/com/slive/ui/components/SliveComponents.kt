@@ -33,26 +33,26 @@ import com.slive.ui.theme.LiveGreen
 
 /** 手机 / 平板通用卡片底色：白（浅色）/ 逐级提亮（深色）+ 极淡描边 */
 @Composable
-fun silmCardColors() = CardDefaults.cardColors(
+fun sliveCardColors() = CardDefaults.cardColors(
     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     contentColor = MaterialTheme.colorScheme.onSurface,
 )
 
 @Composable
-fun silmCardBorder(): BorderStroke =
+fun sliveCardBorder(): BorderStroke =
     BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
 /** 不可点击的分组卡片（设置页各分区） */
 @Composable
-fun SilmCard(
+fun SliveCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(
         modifier = modifier,
         shape = MaterialTheme.shapes.large,
-        colors = silmCardColors(),
-        border = silmCardBorder(),
+        colors = sliveCardColors(),
+        border = sliveCardBorder(),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         content = content,
     )
@@ -68,7 +68,7 @@ fun SilmCard(
     androidx.compose.foundation.ExperimentalFoundationApi::class
 )
 @Composable
-fun SilmClickCard(
+fun SliveClickCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
@@ -79,8 +79,8 @@ fun SilmClickCard(
             onClick = onClick,
             modifier = modifier,
             shape = MaterialTheme.shapes.large,
-            colors = silmCardColors(),
-            border = silmCardBorder(),
+            colors = sliveCardColors(),
+            border = sliveCardBorder(),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp, pressedElevation = 2.dp),
             content = content,
         )
@@ -88,8 +88,8 @@ fun SilmClickCard(
         Card(
             modifier = modifier,
             shape = MaterialTheme.shapes.large,
-            colors = silmCardColors(),
-            border = silmCardBorder(),
+            colors = sliveCardColors(),
+            border = sliveCardBorder(),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp, pressedElevation = 2.dp),
         ) {
             Box(
@@ -132,7 +132,7 @@ fun LiveAvatar(
 
 /** 小胶囊标签；[dot] 不为空时前面带一个状态圆点 */
 @Composable
-fun SilmPill(
+fun SlivePill(
     text: String,
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -158,9 +158,9 @@ fun SilmPill(
 @Composable
 fun LiveStatusPill(isLive: Boolean, modifier: Modifier = Modifier) {
     if (isLive) {
-        SilmPill("直播中", modifier, color = LiveGreen, background = LiveGreen.copy(alpha = 0.14f), dot = LiveGreen)
+        SlivePill("直播中", modifier, color = LiveGreen, background = LiveGreen.copy(alpha = 0.14f), dot = LiveGreen)
     } else {
-        SilmPill("未开播", modifier)
+        SlivePill("未开播", modifier)
     }
 }
 

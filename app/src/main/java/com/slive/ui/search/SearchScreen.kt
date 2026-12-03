@@ -69,7 +69,7 @@ import com.slive.ui.AppLayout
 import com.slive.ui.components.CenterHint
 import com.slive.ui.components.LiveAvatar
 import com.slive.ui.components.LiveStatusPill
-import com.slive.ui.components.SilmClickCard
+import com.slive.ui.components.SliveClickCard
 import com.slive.ui.theme.HotOrange
 
 /**
@@ -150,7 +150,7 @@ fun SearchScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             listOf(0 to "房间", 1 to "主播").forEach { (type, label) ->
-                SilmChip(label, selected = state.searchType == type, strong = true) { viewModel.setSearchType(type) }
+                SliveChip(label, selected = state.searchType == type, strong = true) { viewModel.setSearchType(type) }
             }
             Box(
                 Modifier
@@ -159,7 +159,7 @@ fun SearchScreen(
                     .background(MaterialTheme.colorScheme.outlineVariant)
             )
             sites.forEach { site ->
-                SilmChip(site.name.removeSuffix("直播"), selected = site.id == state.siteId) {
+                SliveChip(site.name.removeSuffix("直播"), selected = site.id == state.siteId) {
                     viewModel.setSite(site.id)
                 }
             }
@@ -176,7 +176,7 @@ fun SearchScreen(
 
 /** 胶囊选项：strong = 选中时用主色实底（类型），否则用浅主色容器（平台） */
 @Composable
-private fun SilmChip(label: String, selected: Boolean, strong: Boolean = false, onClick: () -> Unit) {
+private fun SliveChip(label: String, selected: Boolean, strong: Boolean = false, onClick: () -> Unit) {
     FilterChip(
         selected = selected,
         onClick = onClick,
@@ -280,7 +280,7 @@ private fun resultCount(state: SearchViewModel.UiState): Int =
 /** 房间卡片：16:9 封面（右下人气徽标）+ 标题 + 主播名 */
 @Composable
 private fun RoomResultCard(item: SearchRoomItem, onClick: () -> Unit) {
-    SilmClickCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    SliveClickCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Box {
             AsyncImage(
                 model = item.cover,
@@ -338,7 +338,7 @@ private fun RoomResultCard(item: SearchRoomItem, onClick: () -> Unit) {
 /** 主播卡片：头像（直播中绿色光环）+ 昵称 + 状态标签 */
 @Composable
 private fun AnchorResultCard(item: SearchAnchorItem, onClick: () -> Unit) {
-    SilmClickCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    SliveClickCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

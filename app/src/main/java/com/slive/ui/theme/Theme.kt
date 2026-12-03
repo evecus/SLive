@@ -81,7 +81,7 @@ private val DarkColors = darkColorScheme(
 )
 
 /** 更圆润的形状：卡片 20dp，对话框 / 底部抽屉 28dp */
-private val SilmShapes = Shapes(
+private val SliveShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
     small = RoundedCornerShape(10.dp),
     medium = RoundedCornerShape(14.dp),
@@ -90,7 +90,7 @@ private val SilmShapes = Shapes(
 )
 
 /** 标题层级加粗一档，信息层次更分明；正文保持默认可读字重 */
-private val SilmTypography: Typography = Typography().let { base ->
+private val SliveTypography: Typography = Typography().let { base ->
     base.copy(
         headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.Bold),
         headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.Bold),
@@ -102,15 +102,15 @@ private val SilmTypography: Typography = Typography().let { base ->
 }
 
 @Composable
-fun SilmTheme(
+fun SliveTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     forceDark: Boolean = false,
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
         colorScheme = if (darkTheme || forceDark) DarkColors else LightColors,
-        shapes = SilmShapes,
-        typography = SilmTypography,
+        shapes = SliveShapes,
+        typography = SliveTypography,
         content = content
     )
 }

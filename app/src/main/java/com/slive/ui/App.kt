@@ -23,7 +23,7 @@ import com.slive.ui.player.PlayerScreen
 import com.slive.ui.search.SearchScreen
 import com.slive.ui.settings.SettingsScreen
 import com.slive.ui.sync.SyncScreen
-import com.slive.ui.theme.SilmTheme
+import com.slive.ui.theme.SliveTheme
 import com.slive.ui.tv.TvAccountScreen
 import com.slive.ui.tv.TvFollowScreen
 import com.slive.ui.tv.TvSearchScreen
@@ -37,13 +37,13 @@ import com.slive.ui.tv.TvTheme
  *  - 手机/平板/电视三种布局由显示模式决定（设置页可切换，自动按设备判定）
  */
 @Composable
-fun SilmApp(initialLink: String? = null) {
+fun SliveApp(initialLink: String? = null) {
     val context = LocalContext.current
     val modeName by SettingsStore.displayMode(context).collectAsState(initial = DisplayMode.AUTO.name)
     val layout = resolveAppLayout(context, DisplayMode.fromName(modeName))
 
     // TV 端强制深色，遥控器场景观感更佳
-    SilmTheme(forceDark = layout == AppLayout.TV) {
+    SliveTheme(forceDark = layout == AppLayout.TV) {
         val navController = rememberNavController()
 
         // 启动时把持久化的账号 Cookie 灌入内存缓存

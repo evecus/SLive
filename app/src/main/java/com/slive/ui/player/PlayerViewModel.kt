@@ -27,7 +27,7 @@ class PlayerViewModel(
 ) : ViewModel() {
 
     companion object {
-        private const val TAG = "silm"
+        private const val TAG = "slive"
 
         /** 平台缺失时自动探测顺序（B站 short_id 机制最宽容，放最后） */
         private val PROBE_ORDER = listOf("douyu", "huya", "douyin", "kuaishou", "xiaohongshu", "bilibili")
