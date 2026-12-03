@@ -27,8 +27,10 @@ import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,6 +62,7 @@ import com.silm.live.sync.SyncPeer
 import com.silm.live.ui.AppLayout
 import com.silm.live.ui.TvDialogButton
 import com.silm.live.ui.theme.TvBackground
+import com.silm.live.ui.components.SilmCard
 import com.silm.live.ui.focusClickable
 import com.silm.live.ui.tvFocusHighlight
 import kotlinx.coroutines.Dispatchers
@@ -136,8 +139,7 @@ fun SyncScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         "远程关注同步",
-                        style = if (isTv) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
+                        style = if (isTv) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall
                     )
                     Text(
                         "本机：${LanSyncService.deviceName}",
@@ -197,7 +199,7 @@ fun SyncScreen(
 
                 Spacer(Modifier.height(16.dp))
 
-                Card(
+                SilmCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
@@ -285,6 +287,7 @@ fun SyncScreen(
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun PeerRow(
     peer: SyncPeer,
@@ -292,43 +295,59 @@ private fun PeerRow(
     tv: Boolean,
     onClick: () -> Unit,
 ) {
-    Row(
+    // 选中 = 主色描边 + 主色容器浅底；未选中 = 普通卡片
+    val shape = MaterialTheme.shapes.large
+    Card(
+        onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .focusClickable(tv, 12.dp, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 16.dp, vertical = 5.dp),
+        shape = shape,
+        colors = CardDefaults.cardColors(
+            containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+            else MaterialTheme.colorScheme.surfaceContainerLow
+        ),
+        border = BorderStroke(
+            if (selected) 1.5.dp else 1.dp,
+            if (selected) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Box(
+        Row(
             modifier = Modifier
-                .size(40.dp)
-                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                Icons.Filled.Devices,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Filled.Devices,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    peer.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    "${peer.address} · ${peer.type.uppercase()}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            RadioButton(selected = selected, onClick = onClick)
         }
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                peer.name,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                "${peer.address} · ${peer.type.uppercase()}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline
-            )
-        }
-        RadioButton(
-            selected = selected,
-            onClick = onClick
-        )
     }
 }

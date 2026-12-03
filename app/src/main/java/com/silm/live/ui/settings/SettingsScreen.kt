@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -62,6 +61,7 @@ import com.silm.live.ui.DisplayMode
 import com.silm.live.ui.PhonePlayOrientation
 import com.silm.live.ui.follow.FollowViewModel
 import com.silm.live.ui.theme.TvBackground
+import com.silm.live.ui.components.SilmCard
 import com.silm.live.ui.focusClickable
 import com.silm.live.ui.tvFocusHighlight
 import kotlinx.coroutines.launch
@@ -167,13 +167,13 @@ fun SettingsScreen(
                 }
                 Text(
                     "设置",
-                    style = if (isTv) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                    style = if (isTv) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.padding(start = 4.dp)
                 )
             }
 
             // ---------- 显示模式 ----------
-            Card(
+            SilmCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -184,7 +184,7 @@ fun SettingsScreen(
                     Text(
                         "自动：TV 设备显示电视界面，大屏（≥600dp）显示平板界面，其余显示手机界面",
                         style = bodyStyle,
-                        color = MaterialTheme.colorScheme.outline
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -209,7 +209,7 @@ fun SettingsScreen(
             }
 
             // ---------- 直播平台排序 ----------
-            Card(
+            SilmCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -220,7 +220,7 @@ fun SettingsScreen(
                     Text(
                         "调整平台次序，搜索页的平台标签与关注页的平台分类都会按此顺序显示",
                         style = bodyStyle,
-                        color = MaterialTheme.colorScheme.outline
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
                     val orderedSites = SettingsStore.sitesInOrder(platformOrder)
@@ -232,7 +232,7 @@ fun SettingsScreen(
                             Text(
                                 "${index + 1}",
                                 style = chipStyle,
-                                color = MaterialTheme.colorScheme.outline,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.width(if (isTv) 36.dp else 28.dp)
                             )
                             Text(
@@ -275,7 +275,7 @@ fun SettingsScreen(
             }
 
             // ---------- 关注列表自动刷新 ----------
-            Card(
+            SilmCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -286,7 +286,7 @@ fun SettingsScreen(
                     Text(
                         "开启后进入关注页会自动请求开播状态；关闭则不自动请求，需手动点刷新按钮",
                         style = bodyStyle,
-                        color = MaterialTheme.colorScheme.outline
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
                     FlowRow(
@@ -312,7 +312,7 @@ fun SettingsScreen(
                         Text(
                             "在关注页停留期间，按间隔定时刷新开播状态",
                             style = bodyStyle,
-                            color = MaterialTheme.colorScheme.outline
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(6.dp))
                         FlowRow(
@@ -336,7 +336,7 @@ fun SettingsScreen(
             }
 
             // ---------- 默认清晰度 ----------
-            Card(
+            SilmCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -347,7 +347,7 @@ fun SettingsScreen(
                     Text(
                         "进入直播间时默认选择的画质档位（把该平台全部可选画质从高到低排列，按档位比例取对应位置；该平台档位不足时自动取最接近的一档）",
                         style = bodyStyle,
-                        color = MaterialTheme.colorScheme.outline
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
                     FlowRow(
@@ -370,7 +370,7 @@ fun SettingsScreen(
 
             // ---------- 手机播放比例（仅在手机界面下显示） ----------
             if (layout == AppLayout.PHONE) {
-                Card(
+                SilmCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -381,7 +381,7 @@ fun SettingsScreen(
                         Text(
                             "横屏：始终横屏全屏播放；竖屏：始终竖屏全屏播放；自动：横屏视频横屏播放，竖屏视频竖屏播放",
                             style = bodyStyle,
-                            color = MaterialTheme.colorScheme.outline
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -408,7 +408,7 @@ fun SettingsScreen(
             }
 
             // ---------- 解码方式 ----------
-            Card(
+            SilmCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -419,7 +419,7 @@ fun SettingsScreen(
                     Text(
                         "硬解：MediaCodec 硬件解码，省电流畅，个别设备可能花屏或黑屏；软解：软件解码器兜底，兼容性最好但更耗电。切换后重新进入直播间生效",
                         style = bodyStyle,
-                        color = MaterialTheme.colorScheme.outline
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -440,7 +440,7 @@ fun SettingsScreen(
             }
 
             // ---------- 弹幕设置 ----------
-            Card(
+            SilmCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -451,7 +451,7 @@ fun SettingsScreen(
                     Text(
                         "弹幕字号与弹幕屏占比（弹幕从屏幕顶部开始占屏幕高度的百分比）",
                         style = bodyStyle,
-                        color = MaterialTheme.colorScheme.outline
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
                     Text("弹幕大小", style = bodyStyle)
@@ -493,7 +493,7 @@ fun SettingsScreen(
             }
 
             // ---------- 账号管理（抖音/快手 Cookie 粘贴配置） ----------
-            Card(
+            SilmCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -504,7 +504,7 @@ fun SettingsScreen(
                     Text(
                         "抖音搜索需要登录态，快手配置 Cookie 可降低搜索风控概率。粘贴完整 Cookie 或从文件导入。",
                         style = bodyStyle,
-                        color = MaterialTheme.colorScheme.outline
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
                     listOf(
@@ -524,7 +524,7 @@ fun SettingsScreen(
                                 Text(
                                     if (cookie.isBlank()) "未配置" else "已自定义（${cookie.length} 字符）",
                                     style = bodyStyle,
-                                    color = MaterialTheme.colorScheme.outline
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             TextButton(onClick = { onOpenAccount() }) {
@@ -536,7 +536,7 @@ fun SettingsScreen(
             }
 
             // ---------- 链接解析 ----------
-            Card(
+            SilmCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -547,7 +547,7 @@ fun SettingsScreen(
                     Text(
                         "粘贴直播间分享链接（支持 B站 / 斗鱼 / 虎牙 / 抖音 / 快手 / 小红书，含各平台分享短链）",
                         style = bodyStyle,
-                        color = MaterialTheme.colorScheme.outline
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
@@ -599,7 +599,7 @@ fun SettingsScreen(
             }
 
             // ---------- 远程关注同步 ----------
-            Card(
+            SilmCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -619,7 +619,7 @@ fun SettingsScreen(
                         Text(
                             "扫描局域网设备，用本机关注列表覆盖其他设备",
                             style = bodyStyle,
-                            color = MaterialTheme.colorScheme.outline
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
@@ -627,7 +627,7 @@ fun SettingsScreen(
             }
 
             // ---------- 数据同步 ----------
-            Card(
+            SilmCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -638,7 +638,7 @@ fun SettingsScreen(
                     Text(
                         "通过 JSON 文件备份/恢复关注列表，可在多设备间迁移",
                         style = bodyStyle,
-                        color = MaterialTheme.colorScheme.outline
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
                     Row {
@@ -659,7 +659,7 @@ fun SettingsScreen(
             }
 
             // ---------- 关于 ----------
-            Card(
+            SilmCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -668,16 +668,16 @@ fun SettingsScreen(
                     Text("关于", style = titleStyle)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "简播 1.1.0\n" +
+                        "简播 1.1.4\n" +
                             "Jetpack Compose 多端直播客户端（手机 / 平板 / 电视），支持哔哩哔哩 / 斗鱼 / 虎牙 / 抖音 / 快手 / 小红书直播观看与弹幕。\n\n" +
                             "核心接口逻辑参考开源项目 dart_simple_live，仅供学习交流使用。",
                         style = bodyStyle,
-                        color = MaterialTheme.colorScheme.outline
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(32.dp))
         }
 
         SnackbarHost(

@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.silm.live.core.CookieText
 import com.silm.live.data.SettingsStore
 import com.silm.live.ui.AppLayout
+import com.silm.live.ui.components.SilmClickCard
 import com.silm.live.ui.focusClickable
 import kotlinx.coroutines.launch
 
@@ -129,34 +130,36 @@ fun AccountScreen(
             Text(
                 "抖音搜索需要登录态，粘贴 www.douyin.com 完整 Cookie；快手粘贴 live.kuaishou.com 完整 Cookie（用于搜索与弹幕）。可直接粘贴整段 Request Headers，会自动提取 Cookie。",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
 
             listOf(
                 "douyin" to Triple("抖音直播", "手动粘贴自己的 www.douyin.com 完整 Cookie", douyinCookie),
                 "kuaishou" to Triple("快手直播", "手动粘贴 live.kuaishou.com 完整 Cookie", kuaishouCookie),
             ).forEach { (platform, info) ->
                 val (label, hint, cookie) = info
-                Column(
+                SilmClickCard(
+                    onClick = { sheetPlatform = platform },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .focusClickable(isTv, 12.dp) { sheetPlatform = platform }
-                        .padding(vertical = 14.dp),
+                        .padding(vertical = 6.dp),
                 ) {
-                    Text(label, style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        if (platform == "douyin") douyinSummary(cookie) else kuaishouSummary(cookie),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        hint,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline,
-                    )
+                    Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+                        Text(label, style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            if (platform == "douyin") douyinSummary(cookie) else kuaishouSummary(cookie),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            hint,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }

@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -394,16 +396,17 @@ fun PlayerScreen(
                 )
             } else {
                 Surface(
-                    color = Color.Black.copy(alpha = 0.6f),
+                    color = Color.Black.copy(alpha = 0.65f),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 56.dp)
+                        .padding(top = 64.dp)
                 ) {
                     Text(
                         text = msg,
                         color = Color.White,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     )
                 }
             }
@@ -511,24 +514,32 @@ fun PlayerScreen(
                 modifier = Modifier.fillMaxSize(),
             )
         } else if (controlsVisible) {
-            // 顶部：返回（TV 无）+ 标题/在线人数 + 清晰度
+            val fade = androidx.compose.ui.graphics.Brush.verticalGradient(
+                listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent)
+            )
+            val glass = Color.White.copy(alpha = 0.16f)
+            // 顶部：渐变底 + 返回 + 标题/主播/在线人数 + 清晰度
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color.Black.copy(alpha = 0.45f))
+                    .background(fade)
                     .statusBarsPadding()
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                    .padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 22.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (!isTv) {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回",
-                            tint = Color.White
-                        )
-                    }
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(glass, androidx.compose.foundation.shape.CircleShape)
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "返回",
+                        tint = Color.White
+                    )
                 }
+                Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         detail?.title ?: SiteManager.byId(platform)?.name ?: "直播间",
@@ -541,15 +552,34 @@ fun PlayerScreen(
                         Text(
                             "${detail?.userName ?: ""} · ${SiteManager.byId(platform)?.name ?: platform}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.7f)
+                            color = Color.White.copy(alpha = 0.75f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                         if (online > 0) {
                             Spacer(Modifier.width(8.dp))
-                            Text(
-                                "在线 ${formatOnline(online)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF4FC3F7)
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .background(
+                                        Color(0xFF4FC3F7).copy(alpha = 0.22f),
+                                        androidx.compose.foundation.shape.RoundedCornerShape(50)
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 1.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    Modifier
+                                        .size(6.dp)
+                                        .background(Color(0xFF2ECC71), androidx.compose.foundation.shape.CircleShape)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    "在线 ${formatOnline(online)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFF8FDBFF)
+                                )
+                            }
                         }
                     }
                 }
@@ -567,18 +597,26 @@ fun PlayerScreen(
                 )
             }
 
-            // 底部：弹幕开关 + 关注
+            // 底部：渐变底 + 弹幕开关 + 关注（半透明圆形按钮）
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f))
+                        )
+                    )
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)
             ) {
-                Spacer(Modifier.weight(1f))
                 IconButton(
                     onClick = { viewModel.toggleDanmaku() },
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(glass, androidx.compose.foundation.shape.CircleShape)
                 ) {
                     Icon(
                         if (danmakuEnabled) Icons.Filled.Dehaze else Icons.Filled.HideImage,
@@ -588,6 +626,9 @@ fun PlayerScreen(
                 }
                 IconButton(
                     onClick = { viewModel.toggleFollow() },
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(glass, androidx.compose.foundation.shape.CircleShape)
                 ) {
                     Icon(
                         if (isFollowed) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
@@ -611,8 +652,14 @@ fun QualitySelector(
     var expanded by remember { mutableStateOf(false) }
     LaunchedEffect(expanded) { onExpandedChange(expanded) }
     Box {
-        OutlinedButton(onClick = { expanded = true }) {
-            Text(selected ?: "清晰度", style = MaterialTheme.typography.labelMedium)
+        OutlinedButton(
+            onClick = { expanded = true },
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)),
+            colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+        ) {
+            Text(selected ?: "清晰度", style = MaterialTheme.typography.labelLarge)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             qualities.forEach { q ->
