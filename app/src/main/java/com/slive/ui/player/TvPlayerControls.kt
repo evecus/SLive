@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -54,7 +55,9 @@ import androidx.tv.material3.Text
 import com.slive.ui.tv.TvButton
 import com.slive.ui.tv.TvButtonKind
 import com.slive.ui.tv.TvChip
+import com.slive.ui.tv.LocalTvColors
 import com.slive.ui.tv.TvColors
+import com.slive.ui.tv.TvPaletteDark
 import com.slive.ui.tv.TvPill
 import com.slive.ui.tv.TvType
 
@@ -157,6 +160,9 @@ fun TvPlayerControls(
         onInteract()
     }
 
+    // 控制层叠在视频上，背景恒为深色面板：内部按钮/胶囊必须固定使用深色调色板，
+    // 否则浅色主题下文字(深色)压在深色面板上看不清。
+    CompositionLocalProvider(LocalTvColors provides TvPaletteDark) {
     Box(modifier = modifier) {
         // ---------- 顶部：标题信息 ----------
         Column(
@@ -312,6 +318,7 @@ fun TvPlayerControls(
                 ) { onInteract(); onToggleFollow() }
             }
         }
+    }
     }
 }
 

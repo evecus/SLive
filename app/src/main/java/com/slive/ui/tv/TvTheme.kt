@@ -56,7 +56,8 @@ data class TvPalette(
     val Glow: Color,
 )
 
-private val TvPaletteDark = TvPalette(
+/** 深色调色板（对外可见：叠在视频上的播放控制层需固定使用它，不随 App 主题切换）。 */
+val TvPaletteDark = TvPalette(
     Bg = Color(0xFF0B0E14),
     BgTop = Color(0xFF0F1F26),
     Surface = Color(0xFF171D2B),
