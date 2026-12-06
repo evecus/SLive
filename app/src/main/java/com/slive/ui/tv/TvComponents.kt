@@ -2,6 +2,8 @@
 
 package com.slive.ui.tv
 
+import com.slive.ui.tv.LocalTvColors
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -94,9 +96,9 @@ fun TvButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     val container = when {
-        selected -> TvColors.AccentContainer
-        kind == TvButtonKind.Primary -> TvColors.Accent
-        kind == TvButtonKind.Tonal -> TvColors.SurfaceHigh
+        selected -> LocalTvColors.current.AccentContainer
+        kind == TvButtonKind.Primary -> LocalTvColors.current.Accent
+        kind == TvButtonKind.Tonal -> LocalTvColors.current.SurfaceHigh
         else -> Color.Transparent
     }
     Surface(
@@ -106,17 +108,17 @@ fun TvButton(
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = container,
-            contentColor = TvColors.TextPrimary,
-            focusedContainerColor = Color.White,
-            focusedContentColor = TvColors.OnFocus,
-            pressedContainerColor = Color(0xFFDCE3EE),
-            pressedContentColor = TvColors.OnFocus,
+            contentColor = LocalTvColors.current.TextPrimary,
+            focusedContainerColor = LocalTvColors.current.FocusContainer,
+            focusedContentColor = LocalTvColors.current.OnFocus,
+            pressedContainerColor = LocalTvColors.current.FocusContainer.copy(alpha = 0.85f),
+            pressedContentColor = LocalTvColors.current.OnFocus,
             disabledContainerColor = container.copy(alpha = container.alpha * 0.4f),
-            disabledContentColor = TvColors.TextPrimary.copy(alpha = 0.35f),
+            disabledContentColor = LocalTvColors.current.TextPrimary.copy(alpha = 0.35f),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = focusedScale),
         glow = ClickableSurfaceDefaults.glow(
-            focusedGlow = Glow(elevationColor = TvColors.Glow, elevation = 14.dp),
+            focusedGlow = Glow(elevationColor = LocalTvColors.current.Glow, elevation = 14.dp),
         ),
     ) {
         Row(
@@ -214,19 +216,19 @@ fun TvCard(
         modifier = modifier.onFocusChanged { onFocusChange(it.hasFocus) },
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = TvColors.Surface,
-            contentColor = TvColors.TextPrimary,
-            focusedContainerColor = TvColors.SurfaceHigh,
-            focusedContentColor = TvColors.TextPrimary,
-            pressedContainerColor = TvColors.SurfaceHigh,
-            pressedContentColor = TvColors.TextPrimary,
+            containerColor = LocalTvColors.current.Surface,
+            contentColor = LocalTvColors.current.TextPrimary,
+            focusedContainerColor = LocalTvColors.current.SurfaceHigh,
+            focusedContentColor = LocalTvColors.current.TextPrimary,
+            pressedContainerColor = LocalTvColors.current.SurfaceHigh,
+            pressedContentColor = LocalTvColors.current.TextPrimary,
         ),
         border = ClickableSurfaceDefaults.border(
-            focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = shape),
+            focusedBorder = Border(BorderStroke(3.dp, LocalTvColors.current.FocusBorder), shape = shape),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = focusedScale),
         glow = ClickableSurfaceDefaults.glow(
-            focusedGlow = Glow(elevationColor = TvColors.Glow, elevation = 18.dp),
+            focusedGlow = Glow(elevationColor = LocalTvColors.current.Glow, elevation = 18.dp),
         ),
         content = content,
     )
@@ -241,8 +243,8 @@ fun TvPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(TvColors.Surface, RoundedCornerShape(20.dp))
-            .border(1.dp, TvColors.Outline, RoundedCornerShape(20.dp))
+            .background(LocalTvColors.current.Surface, RoundedCornerShape(20.dp))
+            .border(1.dp, LocalTvColors.current.Outline, RoundedCornerShape(20.dp))
             .padding(28.dp),
         content = content,
     )
@@ -253,7 +255,7 @@ fun TvPanel(
 fun TvPill(
     text: String,
     modifier: Modifier = Modifier,
-    background: Color = Color.White.copy(alpha = 0.12f),
+    background: Color = LocalTvColors.current.SurfaceHigh,
     color: Color = LocalContentColor.current,
     dot: Color? = null,
 ) {
@@ -301,12 +303,12 @@ fun TvScreenHeader(
             modifier = if (backFocus != null) Modifier.focusRequester(backFocus) else Modifier,
         )
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = TvType.Display, color = TvColors.TextPrimary, maxLines = 1)
+            Text(title, style = TvType.Display, color = LocalTvColors.current.TextPrimary, maxLines = 1)
             if (subtitle != null) {
                 Text(
                     subtitle,
                     style = TvType.Caption,
-                    color = TvColors.TextSecondary,
+                    color = LocalTvColors.current.TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -339,10 +341,10 @@ fun TvTextField(
     Row(
         modifier = modifier
             .onFocusChanged { focused = it.hasFocus }
-            .background(if (focused) TvColors.SurfaceHigh else TvColors.Surface, shape)
+            .background(if (focused) LocalTvColors.current.SurfaceHigh else LocalTvColors.current.Surface, shape)
             .border(
                 width = if (focused) 3.dp else 1.dp,
-                color = if (focused) Color.White else TvColors.Outline,
+                color = if (focused) LocalTvColors.current.FocusBorder else LocalTvColors.current.Outline,
                 shape = shape,
             )
             .padding(horizontal = 20.dp, vertical = 14.dp),
@@ -353,7 +355,7 @@ fun TvTextField(
             Icon(
                 leadingIcon,
                 contentDescription = null,
-                tint = TvColors.TextSecondary,
+                tint = LocalTvColors.current.TextSecondary,
                 modifier = Modifier.size(26.dp),
             )
         }
@@ -361,8 +363,8 @@ fun TvTextField(
             value = value,
             onValueChange = onValueChange,
             modifier = Modifier.weight(1f),
-            textStyle = TvType.Body.copy(color = TvColors.TextPrimary),
-            cursorBrush = SolidColor(Color.White),
+            textStyle = TvType.Body.copy(color = LocalTvColors.current.TextPrimary),
+            cursorBrush = SolidColor(LocalTvColors.current.Accent),
             singleLine = singleLine,
             minLines = minLines,
             maxLines = maxLines,
@@ -371,7 +373,7 @@ fun TvTextField(
             decorationBox = { inner ->
                 Box {
                     if (value.isEmpty()) {
-                        Text(placeholder, style = TvType.Body, color = TvColors.TextSecondary)
+                        Text(placeholder, style = TvType.Body, color = LocalTvColors.current.TextSecondary)
                     }
                     inner()
                 }
@@ -409,18 +411,18 @@ fun TvDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(TvColors.Scrim),
+                .background(LocalTvColors.current.Scrim),
             contentAlignment = Alignment.Center,
         ) {
             Column(
                 modifier = modifier
                     .width(width)
-                    .background(TvColors.SurfaceHigh, RoundedCornerShape(28.dp))
-                    .border(1.dp, TvColors.Outline, RoundedCornerShape(28.dp))
+                    .background(LocalTvColors.current.SurfaceHigh, RoundedCornerShape(28.dp))
+                    .border(1.dp, LocalTvColors.current.Outline, RoundedCornerShape(28.dp))
                     .padding(36.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text(title, style = TvType.Title, color = TvColors.TextPrimary)
+                Text(title, style = TvType.Title, color = LocalTvColors.current.TextPrimary)
                 content()
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -495,10 +497,10 @@ fun TvToastHost(state: TvToastState, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .padding(bottom = 48.dp)
-            .background(Color(0xF0222B3F), RoundedCornerShape(50))
-            .border(1.dp, TvColors.Outline, RoundedCornerShape(50))
+            .background(LocalTvColors.current.SurfaceHigh, RoundedCornerShape(50))
+            .border(1.dp, LocalTvColors.current.Outline, RoundedCornerShape(50))
             .padding(horizontal = 28.dp, vertical = 14.dp),
     ) {
-        Text(msg, style = TvType.Label, color = TvColors.TextPrimary)
+        Text(msg, style = TvType.Label, color = LocalTvColors.current.TextPrimary)
     }
 }

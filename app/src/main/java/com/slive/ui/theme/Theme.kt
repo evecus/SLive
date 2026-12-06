@@ -1,16 +1,50 @@
 package com.slive.ui.theme
 
+import android.content.Context
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+
+/**
+ * 主题模式：跟随系统 / 浅色 / 深色，复用 SettingsStore 持久化，三端共用同一份设置。
+ * 手机 / 平板 / TV 三端共用同一份设置，切换即时生效。
+ */
+object ThemePrefs {
+    const val MODE_SYSTEM = "SYSTEM"
+    const val MODE_LIGHT = "LIGHT"
+    const val MODE_DARK = "DARK"
+
+    /** 复用 SettingsStore 的 DataStore，三端设置与主题读取共享同一份持久化数据。 */
+    fun mode(context: Context) = com.slive.data.SettingsStore.themeMode(context)
+
+    suspend fun setMode(context: Context, mode: String) =
+        com.slive.data.SettingsStore.setThemeMode(context, mode)
+}
+
+/** 当前是否深色主题：页面里需要"亮底深字 / 黑底白字"二选一时读它（含 TV 端）。 */
+val LocalSliveDarkTheme = compositionLocalOf { true }
 
 val Primary = Color(0xFF00BCD4)     // 青色（品牌色）
 val PrimaryDark = Color(0xFF00ACC1)
@@ -19,7 +53,7 @@ val PrimaryDark = Color(0xFF00ACC1)
 val LiveGreen = Color(0xFF2ECC71)
 val HotOrange = Color(0xFFFF7043)
 
-/** TV 端背景 */
+/** TV 端背景（保留静态别名，供关键处引用） */
 val TvBackground = Color(0xFF0E1116)
 val TvSurface = Color(0xFF1A1F26)
 
@@ -101,16 +135,63 @@ private val SliveTypography: Typography = Typography().let { base ->
     )
 }
 
+/** 状态栏 / 导航栏图标明暗跟随主题：浅色用深色图标，深色用浅色图标。 */
+@Composable
+private fun ThemeSystemBarsEffect(darkTheme: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(darkTheme) {
+        val activity = findThemeActivity(view.context)
+        if (activity != null) {
+            val window = activity.window
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !darkTheme
+            controller.isAppearanceLightNavigationBars = !darkTheme
+            // enableEdgeToEdge 下系统栏透明、内容绘制到其下，这里只切换图标明暗，
+            // 不设置实色背景，避免与沉浸式布局产生割裂。
+        }
+        onDispose { }
+    }
+}
+
+private tailrec fun findThemeActivity(context: Context): android.app.Activity? = when (context) {
+    is android.app.Activity -> context
+    is android.content.ContextWrapper -> findThemeActivity(context.baseContext)
+    else -> null
+}
+
+/**
+ * 应用主题：读取持久化的主题模式（跟随系统 / 浅色 / 深色），三端统一。
+ * 同时向子树暴露 [LocalSliveDarkTheme]（TV 端据此切换 TvColors），
+ * 并为无 Scaffold 的界面兜底 LocalContentColor，避免深色下未指定颜色的文字变黑。
+ */
 @Composable
 fun SliveTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean? = null,
     forceDark: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme || forceDark) DarkColors else LightColors,
-        shapes = SliveShapes,
-        typography = SliveTypography,
-        content = content
-    )
+    val context = LocalContext.current
+    val mode by ThemePrefs.mode(context).collectAsState(initial = ThemePrefs.MODE_SYSTEM)
+    val systemDark = isSystemInDarkTheme()
+    val resolvedDark = when {
+        darkTheme != null -> darkTheme
+        forceDark -> true
+        mode == ThemePrefs.MODE_LIGHT -> false
+        mode == ThemePrefs.MODE_DARK -> true
+        else -> systemDark
+    }
+    ThemeSystemBarsEffect(resolvedDark)
+    CompositionLocalProvider(LocalSliveDarkTheme provides resolvedDark) {
+        MaterialTheme(
+            colorScheme = if (resolvedDark) DarkColors else LightColors,
+            shapes = SliveShapes,
+            typography = SliveTypography,
+        ) {
+            CompositionLocalProvider(
+                LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+            ) {
+                content()
+            }
+        }
+    }
 }

@@ -2,6 +2,8 @@
 
 package com.slive.ui.tv
 
+import com.slive.ui.tv.LocalTvColors
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -105,7 +107,7 @@ fun TvAccountScreen(onBack: () -> Unit) {
                     "抖音搜索需要登录态，粘贴 www.douyin.com 完整 Cookie；快手粘贴 live.kuaishou.com 完整 Cookie（用于搜索与弹幕）。" +
                         "可直接粘贴整段 Request Headers，会自动提取 Cookie。",
                     style = TvType.Body,
-                    color = TvColors.TextSecondary,
+                    color = LocalTvColors.current.TextSecondary,
                 )
                 listOf(
                     Triple("douyin", "抖音直播", douyinSummary(douyinCookie)),
@@ -118,9 +120,9 @@ fun TvAccountScreen(onBack: () -> Unit) {
                             .then(if (index == 0) Modifier.focusRequester(firstCardFocus) else Modifier),
                     ) {
                         Column(modifier = Modifier.padding(horizontal = 28.dp, vertical = 22.dp)) {
-                            Text(label, style = TvType.Title, color = TvColors.TextPrimary)
+                            Text(label, style = TvType.Title, color = LocalTvColors.current.TextPrimary)
                             Spacer(Modifier.height(6.dp))
-                            Text(summary, style = TvType.Body, color = TvColors.TextSecondary)
+                            Text(summary, style = TvType.Body, color = LocalTvColors.current.TextSecondary)
                         }
                     }
                 }
@@ -241,7 +243,7 @@ fun TvAccountScreen(onBack: () -> Unit) {
             Text(
                 cookieOf(platform),
                 style = TvType.Caption,
-                color = TvColors.TextSecondary,
+                color = LocalTvColors.current.TextSecondary,
                 modifier = Modifier
                     .heightIn(max = 260.dp)
                     .verticalScroll(rememberScrollState()),
@@ -267,7 +269,7 @@ fun TvAccountScreen(onBack: () -> Unit) {
             Text(
                 if (platform == "douyin") "确定要清除自定义抖音 Cookie 吗？" else "确定要清除快手 Cookie 吗？",
                 style = TvType.Body,
-                color = TvColors.TextSecondary,
+                color = LocalTvColors.current.TextSecondary,
             )
         }
     }

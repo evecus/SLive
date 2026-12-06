@@ -42,8 +42,8 @@ fun SliveApp(initialLink: String? = null) {
     val modeName by SettingsStore.displayMode(context).collectAsState(initial = DisplayMode.AUTO.name)
     val layout = resolveAppLayout(context, DisplayMode.fromName(modeName))
 
-    // TV 端强制深色，遥控器场景观感更佳
-    SliveTheme(forceDark = layout == AppLayout.TV) {
+    // 三端统一读取持久化的主题模式（跟随系统 / 浅色 / 深色）
+    SliveTheme {
         val navController = rememberNavController()
 
         // 启动时把持久化的账号 Cookie 灌入内存缓存

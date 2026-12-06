@@ -2,6 +2,8 @@
 
 package com.slive.ui.tv
 
+import com.slive.ui.tv.LocalTvColors
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -110,7 +112,7 @@ fun TvSyncScreen(onBack: () -> Unit) {
                     .padding(horizontal = 48.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                Text("已发现设备（${peers.size}）", style = TvType.Heading, color = TvColors.TextPrimary)
+                Text("已发现设备（${peers.size}）", style = TvType.Heading, color = LocalTvColors.current.TextPrimary)
 
                 if (peers.isEmpty()) {
                     Row(
@@ -121,10 +123,10 @@ fun TvSyncScreen(onBack: () -> Unit) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(28.dp),
                             strokeWidth = 3.dp,
-                            color = TvColors.Accent,
+                            color = LocalTvColors.current.Accent,
                         )
                         Spacer(Modifier.width(16.dp))
-                        Text("正在扫描局域网设备…", style = TvType.Body, color = TvColors.TextSecondary)
+                        Text("正在扫描局域网设备…", style = TvType.Body, color = LocalTvColors.current.TextSecondary)
                     }
                 } else {
                     peers.forEach { peer ->
@@ -140,7 +142,7 @@ fun TvSyncScreen(onBack: () -> Unit) {
                     Text(
                         "选择一台设备后点击同步，将会用本机关注列表覆盖对方设备的关注列表（对方无需确认）。",
                         style = TvType.Body,
-                        color = TvColors.TextSecondary,
+                        color = LocalTvColors.current.TextSecondary,
                     )
                     Spacer(Modifier.height(18.dp))
                     TvButton(
@@ -165,7 +167,7 @@ fun TvSyncScreen(onBack: () -> Unit) {
                 Text(
                     "需要两台设备在同一 Wi-Fi / 局域网，并都停留在「远程关注同步」页面才能互相发现。",
                     style = TvType.Caption,
-                    color = TvColors.TextSecondary,
+                    color = LocalTvColors.current.TextSecondary,
                 )
                 Spacer(Modifier.height(24.dp))
             }
@@ -205,7 +207,7 @@ fun TvSyncScreen(onBack: () -> Unit) {
             Text(
                 "将把本机关注列表发送到「${peer?.name ?: ""}（${peer?.address ?: ""}）」，覆盖对方现有的关注列表。",
                 style = TvType.Body,
-                color = TvColors.TextSecondary,
+                color = LocalTvColors.current.TextSecondary,
             )
         }
     }
@@ -219,13 +221,13 @@ private fun TvPeerCard(peer: SyncPeer, selected: Boolean, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                modifier = Modifier.size(56.dp).background(TvColors.AccentContainer, CircleShape),
+                modifier = Modifier.size(56.dp).background(LocalTvColors.current.AccentContainer, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     Icons.Filled.Devices,
                     contentDescription = null,
-                    tint = TvColors.Accent,
+                    tint = LocalTvColors.current.Accent,
                     modifier = Modifier.size(30.dp),
                 )
             }
@@ -235,7 +237,7 @@ private fun TvPeerCard(peer: SyncPeer, selected: Boolean, onClick: () -> Unit) {
                 Text(
                     "${peer.address} · ${peer.type.uppercase()}",
                     style = TvType.Caption,
-                    color = TvColors.TextSecondary,
+                    color = LocalTvColors.current.TextSecondary,
                 )
             }
             // 选中指示：实心蓝圆 + 对勾；未选中：空心圆
@@ -243,8 +245,8 @@ private fun TvPeerCard(peer: SyncPeer, selected: Boolean, onClick: () -> Unit) {
                 modifier = Modifier
                     .size(36.dp)
                     .then(
-                        if (selected) Modifier.background(TvColors.Accent, CircleShape)
-                        else Modifier.border(2.dp, TvColors.TextSecondary, CircleShape)
+                        if (selected) Modifier.background(LocalTvColors.current.Accent, CircleShape)
+                        else Modifier.border(2.dp, LocalTvColors.current.TextSecondary, CircleShape)
                     ),
                 contentAlignment = Alignment.Center,
             ) {

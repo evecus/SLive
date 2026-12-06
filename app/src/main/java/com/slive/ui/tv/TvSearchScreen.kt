@@ -2,6 +2,8 @@
 
 package com.slive.ui.tv
 
+import com.slive.ui.tv.LocalTvColors
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -170,17 +172,17 @@ private fun TvSearchResults(
     LaunchedEffect(shouldLoadMore) { if (shouldLoadMore) onLoadMore() }
 
     when {
-        state.loading && count == 0 -> TvCenterMessage { CircularProgressIndicator(color = TvColors.Accent) }
+        state.loading && count == 0 -> TvCenterMessage { CircularProgressIndicator(color = LocalTvColors.current.Accent) }
         state.error.isNotEmpty() && count == 0 ->
-            TvCenterMessage { Text(state.error, style = TvType.Heading, color = TvColors.Error) }
+            TvCenterMessage { Text(state.error, style = TvType.Heading, color = LocalTvColors.current.Error) }
         !state.searched ->
             TvCenterMessage {
-                Text("输入关键词开始搜索", style = TvType.Heading, color = TvColors.TextPrimary)
+                Text("输入关键词开始搜索", style = TvType.Heading, color = LocalTvColors.current.TextPrimary)
                 Spacer(Modifier.height(6.dp))
-                Text("在输入框按确认键唤出输入法", style = TvType.Body, color = TvColors.TextSecondary)
+                Text("在输入框按确认键唤出输入法", style = TvType.Body, color = LocalTvColors.current.TextSecondary)
             }
         count == 0 ->
-            TvCenterMessage { Text("没有找到相关内容", style = TvType.Heading, color = TvColors.TextSecondary) }
+            TvCenterMessage { Text("没有找到相关内容", style = TvType.Heading, color = LocalTvColors.current.TextSecondary) }
         else -> LazyVerticalGrid(
             state = gridState,
             columns = GridCells.Adaptive(minSize = if (state.searchType == 0) 300.dp else 330.dp),
@@ -204,7 +206,7 @@ private fun TvSearchResults(
                         CircularProgressIndicator(
                             modifier = Modifier.size(32.dp),
                             strokeWidth = 3.dp,
-                            color = TvColors.Accent,
+                            color = LocalTvColors.current.Accent,
                         )
                     }
                 }
@@ -225,7 +227,7 @@ private fun TvCenterMessage(content: @Composable androidx.compose.foundation.lay
 private fun TvRoomCard(item: SearchRoomItem, onClick: () -> Unit) {
     TvCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column {
-            Box(modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(TvColors.SurfaceHigh)) {
+            Box(modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(LocalTvColors.current.SurfaceHigh)) {
                 AsyncImage(
                     model = item.cover,
                     contentDescription = null,
@@ -245,7 +247,7 @@ private fun TvRoomCard(item: SearchRoomItem, onClick: () -> Unit) {
                         Icon(
                             Icons.Filled.LocalFireDepartment,
                             contentDescription = null,
-                            tint = TvColors.Warning,
+                            tint = LocalTvColors.current.Warning,
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(Modifier.width(4.dp))
@@ -259,7 +261,7 @@ private fun TvRoomCard(item: SearchRoomItem, onClick: () -> Unit) {
                 Text(
                     item.userName,
                     style = TvType.Caption,
-                    color = TvColors.TextSecondary,
+                    color = LocalTvColors.current.TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -283,7 +285,7 @@ private fun TvAnchorCard(item: SearchAnchorItem, onClick: () -> Unit) {
                 modifier = Modifier
                     .size(72.dp)
                     .clip(CircleShape)
-                    .background(TvColors.SurfaceHigh),
+                    .background(LocalTvColors.current.SurfaceHigh),
             )
             Spacer(Modifier.width(16.dp))
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -291,12 +293,12 @@ private fun TvAnchorCard(item: SearchAnchorItem, onClick: () -> Unit) {
                 if (item.liveStatus) {
                     TvPill(
                         "直播中",
-                        background = TvColors.Live.copy(alpha = 0.2f),
-                        color = TvColors.Live,
-                        dot = TvColors.Live,
+                        background = LocalTvColors.current.Live.copy(alpha = 0.2f),
+                        color = LocalTvColors.current.Live,
+                        dot = LocalTvColors.current.Live,
                     )
                 } else {
-                    TvPill("未开播", color = TvColors.TextSecondary)
+                    TvPill("未开播", color = LocalTvColors.current.TextSecondary)
                 }
             }
         }

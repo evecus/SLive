@@ -61,7 +61,6 @@ import com.slive.sync.LanSyncService
 import com.slive.sync.SyncPeer
 import com.slive.ui.AppLayout
 import com.slive.ui.TvDialogButton
-import com.slive.ui.theme.TvBackground
 import com.slive.ui.components.SliveCard
 import com.slive.ui.focusClickable
 import com.slive.ui.tvFocusHighlight
@@ -119,7 +118,7 @@ fun SyncScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (isTv) TvBackground else MaterialTheme.colorScheme.background)
+            .background(MaterialTheme.colorScheme.background)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // 头部：返回 + 标题 + 刷新

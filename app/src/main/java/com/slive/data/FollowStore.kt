@@ -155,6 +155,7 @@ object SettingsStore {
     private val KEY_DANMAKU = stringPreferencesKey("danmaku_enabled")
     private val KEY_DOUYU_DID = stringPreferencesKey("douyu_did")
     private val KEY_DISPLAY_MODE = stringPreferencesKey("display_mode")
+    private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
     private val KEY_PHONE_ORIENTATION = stringPreferencesKey("phone_play_orientation")
     private val KEY_HW_DECODE = stringPreferencesKey("hw_decode")
     private val KEY_DEFAULT_QUALITY = stringPreferencesKey("default_quality")
@@ -245,6 +246,14 @@ object SettingsStore {
 
     suspend fun setDisplayMode(context: Context, mode: String) {
         context.dataStore.edit { it[KEY_DISPLAY_MODE] = mode }
+    }
+
+    /** 主题模式：SYSTEM(跟随系统) / LIGHT(浅色) / DARK(深色)，默认跟随系统 */
+    fun themeMode(context: Context): Flow<String> =
+        context.dataStore.data.map { it[KEY_THEME_MODE] ?: "SYSTEM" }
+
+    suspend fun setThemeMode(context: Context, mode: String) {
+        context.dataStore.edit { it[KEY_THEME_MODE] = mode }
     }
 
     /** 手机播放比例：LANDSCAPE（横屏）/ PORTRAIT（竖屏）/ AUTO（按视频方向） */

@@ -60,7 +60,6 @@ import com.slive.ui.AppLayout
 import com.slive.ui.DisplayMode
 import com.slive.ui.PhonePlayOrientation
 import com.slive.ui.follow.FollowViewModel
-import com.slive.ui.theme.TvBackground
 import com.slive.ui.components.SliveCard
 import com.slive.ui.focusClickable
 import com.slive.ui.tvFocusHighlight
@@ -92,6 +91,8 @@ fun SettingsScreen(
     var parsing by remember { mutableStateOf(false) }
 
     val displayModeName by SettingsStore.displayMode(context).collectAsState(initial = "AUTO")
+    val themeMode by com.slive.ui.theme.ThemePrefs.mode(context)
+        .collectAsState(initial = com.slive.ui.theme.ThemePrefs.MODE_SYSTEM)
     val phoneOrientationName by SettingsStore.phoneOrientation(context)
         .collectAsState(initial = PhonePlayOrientation.AUTO.name)
     val hwDecode by SettingsStore.hwDecode(context).collectAsState(initial = true)
@@ -144,7 +145,7 @@ fun SettingsScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (isTv) TvBackground else MaterialTheme.colorScheme.background)
+            .background(MaterialTheme.colorScheme.background)
     ) {
         Column(
             modifier = Modifier
@@ -199,6 +200,43 @@ fun SettingsScreen(
                                 selected = displayModeName == mode.name,
                                 onClick = {
                                     scope.launch { SettingsStore.setDisplayMode(context, mode.name) }
+                                },
+                                label = { Text(label, style = chipStyle) },
+                                modifier = Modifier.tvFocusHighlight(isTv, cornerRadius = 8.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // ---------- 主题模式 ----------
+            SliveCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("主题模式", style = titleStyle)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "选择界面配色，手机 / 平板 / 电视三端同步生效",
+                        style = bodyStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val themeOptions = listOf(
+                            com.slive.ui.theme.ThemePrefs.MODE_SYSTEM to "跟随系统",
+                            com.slive.ui.theme.ThemePrefs.MODE_LIGHT to "浅色",
+                            com.slive.ui.theme.ThemePrefs.MODE_DARK to "深色",
+                        )
+                        themeOptions.forEach { (value, label) ->
+                            FilterChip(
+                                selected = themeMode == value,
+                                onClick = {
+                                    scope.launch {
+                                        com.slive.ui.theme.ThemePrefs.setMode(context, value)
+                                    }
                                 },
                                 label = { Text(label, style = chipStyle) },
                                 modifier = Modifier.tvFocusHighlight(isTv, cornerRadius = 8.dp)

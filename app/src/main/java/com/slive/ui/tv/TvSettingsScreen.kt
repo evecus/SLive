@@ -2,6 +2,8 @@
 
 package com.slive.ui.tv
 
+import com.slive.ui.tv.LocalTvColors
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -162,10 +164,10 @@ fun TvSettingsScreen(
                     Box(
                         Modifier
                             .size(width = 6.dp, height = 34.dp)
-                            .background(TvColors.Accent, RoundedCornerShape(3.dp))
+                            .background(LocalTvColors.current.Accent, RoundedCornerShape(3.dp))
                     )
                     Spacer(Modifier.width(14.dp))
-                    Text("设置", style = TvType.Display, color = TvColors.TextPrimary)
+                    Text("设置", style = TvType.Display, color = LocalTvColors.current.TextPrimary)
                 }
                 CATEGORIES.forEachIndexed { index, item ->
                     TvButton(
@@ -217,7 +219,7 @@ fun TvSettingsScreen(
                     .padding(horizontal = 44.dp, vertical = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(22.dp),
             ) {
-                Text(CATEGORIES[category].title, style = TvType.Title, color = TvColors.TextPrimary)
+                Text(CATEGORIES[category].title, style = TvType.Title, color = LocalTvColors.current.TextPrimary)
                 when (category) {
                     0 -> DisplayPage()
                     1 -> PlaybackPage()
@@ -255,10 +257,10 @@ private fun SettingPanel(
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     TvPanel {
-        Text(title, style = TvType.Heading, color = TvColors.TextPrimary)
+        Text(title, style = TvType.Heading, color = LocalTvColors.current.TextPrimary)
         if (description != null) {
             Spacer(Modifier.height(4.dp))
-            Text(description, style = TvType.Caption, color = TvColors.TextSecondary)
+            Text(description, style = TvType.Caption, color = LocalTvColors.current.TextSecondary)
         }
         Spacer(Modifier.height(16.dp))
         content()
@@ -290,6 +292,8 @@ private fun DisplayPage() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val displayModeName by SettingsStore.displayMode(context).collectAsState(initial = "AUTO")
+    val themeMode by com.slive.ui.theme.ThemePrefs.mode(context)
+        .collectAsState(initial = com.slive.ui.theme.ThemePrefs.MODE_SYSTEM)
     val platformOrder by SettingsStore.platformOrder(context)
         .collectAsState(initial = SettingsStore.defaultPlatformOrder())
 
@@ -312,6 +316,21 @@ private fun DisplayPage() {
     }
 
     SettingPanel(
+        "主题模式",
+        "选择界面配色，手机 / 平板 / 电视三端同步生效",
+    ) {
+        OptionChips(
+            options = listOf(
+                com.slive.ui.theme.ThemePrefs.MODE_SYSTEM to "跟随系统",
+                com.slive.ui.theme.ThemePrefs.MODE_LIGHT to "浅色",
+                com.slive.ui.theme.ThemePrefs.MODE_DARK to "深色",
+            ),
+            selected = themeMode,
+            onSelect = { scope.launch { com.slive.ui.theme.ThemePrefs.setMode(context, it) } },
+        )
+    }
+
+    SettingPanel(
         "直播平台排序",
         "调整平台次序，搜索页的平台标签与关注页的平台分类都会按此顺序显示",
     ) {
@@ -321,20 +340,20 @@ private fun DisplayPage() {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color.White.copy(alpha = 0.04f), RoundedCornerShape(14.dp))
+                        .background(LocalTvColors.current.Surface, RoundedCornerShape(14.dp))
                         .padding(horizontal = 20.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         "${index + 1}",
                         style = TvType.Heading,
-                        color = TvColors.Accent,
+                        color = LocalTvColors.current.Accent,
                         modifier = Modifier.width(48.dp),
                     )
                     Text(
                         site.name.removeSuffix("直播"),
                         style = TvType.Heading,
-                        color = TvColors.TextPrimary,
+                        color = LocalTvColors.current.TextPrimary,
                         modifier = Modifier.weight(1f),
                     )
                     TvIconButton(
@@ -445,8 +464,8 @@ private fun FollowPage(
         )
         if (autoRefresh) {
             Spacer(Modifier.height(20.dp))
-            Text("刷新间隔", style = TvType.Label, color = TvColors.TextPrimary)
-            Text("在关注页停留期间，按间隔定时刷新开播状态", style = TvType.Caption, color = TvColors.TextSecondary)
+            Text("刷新间隔", style = TvType.Label, color = LocalTvColors.current.TextPrimary)
+            Text("在关注页停留期间，按间隔定时刷新开播状态", style = TvType.Caption, color = LocalTvColors.current.TextSecondary)
             Spacer(Modifier.height(12.dp))
             OptionChips(
                 options = listOf(0 to "关闭", 5 to "5分钟", 10 to "10分钟", 15 to "15分钟", 30 to "30分钟"),
@@ -570,13 +589,13 @@ private fun AccountPage(
 @Composable
 private fun AboutPage() {
     TvPanel {
-        Text("SLive 1.1.4", style = TvType.Heading, color = TvColors.TextPrimary)
+        Text("SLive 1.1.4", style = TvType.Heading, color = LocalTvColors.current.TextPrimary)
         Spacer(Modifier.height(10.dp))
         Text(
             "Jetpack Compose 多端直播客户端（手机 / 平板 / 电视），支持哔哩哔哩 / 斗鱼 / 虎牙 / 抖音 / 快手 / 小红书直播观看与弹幕。\n\n" +
                 "核心接口逻辑参考开源项目 dart_simple_live，仅供学习交流使用。",
             style = TvType.Body,
-            color = TvColors.TextSecondary,
+            color = LocalTvColors.current.TextSecondary,
         )
     }
 }

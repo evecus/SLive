@@ -2,6 +2,8 @@
 
 package com.slive.ui.tv
 
+import com.slive.ui.tv.LocalTvColors
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -139,10 +141,10 @@ fun TvFollowScreen(
                     Box(
                         Modifier
                             .size(width = 6.dp, height = 34.dp)
-                            .background(TvColors.Accent, RoundedCornerShape(3.dp))
+                            .background(LocalTvColors.current.Accent, RoundedCornerShape(3.dp))
                     )
                     Spacer(Modifier.width(14.dp))
-                    Text("SLive", style = TvType.Display, color = TvColors.TextPrimary)
+                    Text("SLive", style = TvType.Display, color = LocalTvColors.current.TextPrimary)
                 }
 
                 Column(
@@ -170,7 +172,7 @@ fun TvFollowScreen(
                     Modifier
                         .fillMaxWidth()
                         .height(1.dp)
-                        .background(TvColors.Outline)
+                        .background(LocalTvColors.current.Outline)
                 )
                 Column(
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
@@ -216,19 +218,19 @@ fun TvFollowScreen(
                                 if (filter == null) "全部关注" else "$it 关注"
                             } ?: "全部关注",
                             style = TvType.Title,
-                            color = TvColors.TextPrimary,
+                            color = LocalTvColors.current.TextPrimary,
                         )
                         Text(
                             "共 ${filtered.size} 位主播 · ${liveCount} 位直播中",
                             style = TvType.Caption,
-                            color = TvColors.TextSecondary,
+                            color = LocalTvColors.current.TextSecondary,
                         )
                     }
                     if (refreshing) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(28.dp),
                             strokeWidth = 3.dp,
-                            color = TvColors.Accent,
+                            color = LocalTvColors.current.Accent,
                         )
                     }
                 }
@@ -239,14 +241,14 @@ fun TvFollowScreen(
                             Text(
                                 if (follows.isEmpty()) "还没有关注任何主播" else "该平台下没有直播间",
                                 style = TvType.Heading,
-                                color = TvColors.TextPrimary,
+                                color = LocalTvColors.current.TextPrimary,
                             )
                             Spacer(Modifier.height(8.dp))
                             Text(
                                 if (follows.isEmpty()) "点击左侧「搜索」找主播，或在「设置」里粘贴直播间链接 / 同步关注"
                                 else "按遥控器左键切换其他分类",
                                 style = TvType.Body,
-                                color = TvColors.TextSecondary,
+                                color = LocalTvColors.current.TextSecondary,
                             )
                         }
                     }
@@ -325,12 +327,12 @@ private fun TvFollowCard(
                     .size(84.dp)
                     .border(
                         width = 3.dp,
-                        color = if (isLive) TvColors.Live else Color.Transparent,
+                        color = if (isLive) LocalTvColors.current.Live else Color.Transparent,
                         shape = CircleShape,
                     )
                     .padding(5.dp)
                     .clip(CircleShape)
-                    .background(TvColors.SurfaceHigh),
+                    .background(LocalTvColors.current.SurfaceHigh),
             ) {
                 AsyncImage(
                     model = item.avatar,
@@ -351,20 +353,20 @@ private fun TvFollowCard(
                     if (isLive) {
                         TvPill(
                             "直播中",
-                            background = TvColors.Live.copy(alpha = 0.2f),
-                            color = TvColors.Live,
-                            dot = TvColors.Live,
+                            background = LocalTvColors.current.Live.copy(alpha = 0.2f),
+                            color = LocalTvColors.current.Live,
+                            dot = LocalTvColors.current.Live,
                         )
                     } else {
-                        TvPill("未开播", color = TvColors.TextSecondary)
+                        TvPill("未开播", color = LocalTvColors.current.TextSecondary)
                     }
-                    TvPill(platformName, color = TvColors.TextSecondary)
+                    TvPill(platformName, color = LocalTvColors.current.TextSecondary)
                 }
                 if (item.title.isNotEmpty()) {
                     Text(
                         item.title,
                         style = TvType.Caption,
-                        color = TvColors.TextSecondary,
+                        color = LocalTvColors.current.TextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
