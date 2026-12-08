@@ -264,12 +264,24 @@ object SettingsStore {
         context.dataStore.edit { it[KEY_PHONE_ORIENTATION] = mode }
     }
 
-    /** 播放器解码方式：true=硬解(MediaCodec)，false=软解(FFmpeg)，默认硬解 */
-    fun hwDecode(context: Context): Flow<Boolean> =
-        context.dataStore.data.map { (it[KEY_HW_DECODE] ?: "true") == "true" }
+    /** 解码方式：hw=硬解，sw=软解，auto=先硬解、播放失败后切换软解；默认硬解（兼容旧版 true/false 存值） */
+    const val DECODE_HW = "hw"
+    const val DECODE_SW = "sw"
+    const val DECODE_AUTO = "auto"
 
-    suspend fun setHwDecode(context: Context, enabled: Boolean) {
-        context.dataStore.edit { it[KEY_HW_DECODE] = enabled.toString() }
+    fun decodeMode(context: Context): Flow<String> =
+        context.dataStore.data.map {
+            when (it[KEY_HW_DECODE]) {
+                "false", DECODE_SW -> DECODE_SW
+                "auto" -> DECODE_AUTO
+                else -> DECODE_HW
+            }
+        }
+
+    suspend fun setDecodeMode(context: Context, mode: String) {
+        // 沿用原 key：hw→"true"，sw→"false"，auto→"auto"
+        val stored = when (mode) { DECODE_SW -> "false"; DECODE_AUTO -> "auto"; else -> "true" }
+        context.dataStore.edit { it[KEY_HW_DECODE] = stored }
     }
 
     /** 默认清晰度档位：0=最高 1=较高 2=中等 3=较低 4=最低 */

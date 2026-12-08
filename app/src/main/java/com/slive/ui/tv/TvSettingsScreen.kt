@@ -253,15 +253,10 @@ fun TvSettingsScreen(
 @Composable
 private fun SettingPanel(
     title: String,
-    description: String? = null,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     TvPanel {
         Text(title, style = TvType.Heading, color = LocalTvColors.current.TextPrimary)
-        if (description != null) {
-            Spacer(Modifier.height(4.dp))
-            Text(description, style = TvType.Caption, color = LocalTvColors.current.TextSecondary)
-        }
         Spacer(Modifier.height(16.dp))
         content()
     }
@@ -297,10 +292,7 @@ private fun DisplayPage() {
     val platformOrder by SettingsStore.platformOrder(context)
         .collectAsState(initial = SettingsStore.defaultPlatformOrder())
 
-    SettingPanel(
-        "显示模式",
-        "自动：TV 设备显示电视界面，大屏（≥600dp）显示平板界面，其余显示手机界面",
-    ) {
+    SettingPanel("显示模式") {
         OptionChips(
             options = DisplayMode.entries.map {
                 it.name to when (it) {
@@ -315,10 +307,7 @@ private fun DisplayPage() {
         )
     }
 
-    SettingPanel(
-        "主题模式",
-        "选择界面配色，手机 / 平板 / 电视三端同步生效",
-    ) {
+    SettingPanel("主题模式") {
         OptionChips(
             options = listOf(
                 com.slive.ui.theme.ThemePrefs.MODE_SYSTEM to "跟随系统",
@@ -330,10 +319,7 @@ private fun DisplayPage() {
         )
     }
 
-    SettingPanel(
-        "直播平台排序",
-        "调整平台次序，搜索页的平台标签与关注页的平台分类都会按此顺序显示",
-    ) {
+    SettingPanel("直播平台排序") {
         val ordered = SettingsStore.sitesInOrder(platformOrder)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ordered.forEachIndexed { index, site ->
@@ -394,27 +380,25 @@ private fun DisplayPage() {
 private fun PlaybackPage() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val hwDecode by SettingsStore.hwDecode(context).collectAsState(initial = true)
+    val decodeMode by SettingsStore.decodeMode(context).collectAsState(initial = SettingsStore.DECODE_HW)
     val defaultQuality by SettingsStore.defaultQuality(context).collectAsState(initial = 0)
 
-    SettingPanel(
-        "默认清晰度",
-        "进入直播间时默认选择的画质档位（按该平台全部可选画质从高到低的比例取位置，档位不足时自动取最接近的一档）",
-    ) {
+    SettingPanel("默认清晰度") {
         OptionChips(
             options = listOf("最高", "较高", "中等", "较低", "最低").mapIndexed { i, s -> i to s },
             selected = defaultQuality,
             onSelect = { scope.launch { SettingsStore.setDefaultQuality(context, it) } },
         )
     }
-    SettingPanel(
-        "播放解码",
-        "硬解：MediaCodec 硬件解码，省电流畅，个别设备可能花屏或黑屏；软解：兼容性最好但更耗电。切换后重新进入直播间生效",
-    ) {
+    SettingPanel("播放解码") {
         OptionChips(
-            options = listOf(true to "硬件解码", false to "软件解码"),
-            selected = hwDecode,
-            onSelect = { scope.launch { SettingsStore.setHwDecode(context, it) } },
+            options = listOf(
+                SettingsStore.DECODE_AUTO to "自动",
+                SettingsStore.DECODE_HW to "硬件解码",
+                SettingsStore.DECODE_SW to "软件解码",
+            ),
+            selected = decodeMode,
+            onSelect = { scope.launch { SettingsStore.setDecodeMode(context, it) } },
         )
     }
 }
@@ -426,14 +410,14 @@ private fun DanmakuPage() {
     val textSp by SettingsStore.danmakuTextSp(context).collectAsState(initial = 16)
     val area by SettingsStore.danmakuArea(context).collectAsState(initial = 25)
 
-    SettingPanel("弹幕大小", "弹幕字号") {
+    SettingPanel("弹幕大小") {
         OptionChips(
             options = listOf(12 to "小", 16 to "标准", 20 to "大", 24 to "特大", 28 to "超大"),
             selected = textSp,
             onSelect = { scope.launch { SettingsStore.setDanmakuTextSp(context, it) } },
         )
     }
-    SettingPanel("弹幕屏占比", "弹幕从屏幕顶部开始，占屏幕高度的百分比") {
+    SettingPanel("弹幕屏占比") {
         OptionChips(
             options = listOf(10, 25, 50, 75, 100).map { it to "$it%" },
             selected = area,
@@ -453,10 +437,7 @@ private fun FollowPage(
     val autoRefresh by SettingsStore.followAutoRefresh(context).collectAsState(initial = true)
     val minutes by SettingsStore.followRefreshMinutes(context).collectAsState(initial = 15)
 
-    SettingPanel(
-        "关注页自动刷新",
-        "开启后进入关注页会自动请求开播状态；关闭则需手动点「刷新」",
-    ) {
+    SettingPanel("关注页自动刷新") {
         OptionChips(
             options = listOf(true to "开启", false to "关闭"),
             selected = autoRefresh,
@@ -465,7 +446,6 @@ private fun FollowPage(
         if (autoRefresh) {
             Spacer(Modifier.height(20.dp))
             Text("刷新间隔", style = TvType.Label, color = LocalTvColors.current.TextPrimary)
-            Text("在关注页停留期间，按间隔定时刷新开播状态", style = TvType.Caption, color = LocalTvColors.current.TextSecondary)
             Spacer(Modifier.height(12.dp))
             OptionChips(
                 options = listOf(0 to "关闭", 5 to "5分钟", 10 to "10分钟", 15 to "15分钟", 30 to "30分钟"),
@@ -478,7 +458,6 @@ private fun FollowPage(
     TvPanel {
         TvListRow(
             title = "远程关注同步",
-            subtitle = "扫描局域网设备，用本机关注列表覆盖其他设备",
             icon = Icons.Filled.Devices,
             onClick = onOpenSync,
             trailing = {
@@ -487,7 +466,7 @@ private fun FollowPage(
         )
     }
 
-    SettingPanel("数据备份", "通过 JSON 文件备份 / 恢复关注列表，可在多设备间迁移") {
+    SettingPanel("数据备份") {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             TvTextButton("导出关注数据", onClick = onExport, kind = TvButtonKind.Primary)
             TvTextButton("导入关注数据", onClick = onImport)
@@ -508,10 +487,7 @@ private fun AccountPage(
     var linkText by remember { mutableStateOf("") }
     var parsing by remember { mutableStateOf(false) }
 
-    SettingPanel(
-        "账号管理",
-        "抖音搜索需要登录态，快手配置 Cookie 可降低搜索风控概率",
-    ) {
+    SettingPanel("账号管理") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("抖音直播" to douyinCookie, "快手直播" to kuaishouCookie).forEach { (label, cookie) ->
                 TvListRow(
@@ -526,10 +502,7 @@ private fun AccountPage(
         }
     }
 
-    SettingPanel(
-        "链接解析",
-        "粘贴直播间分享链接（支持 B站 / 斗鱼 / 虎牙 / 抖音 / 快手 / 小红书，含各平台分享短链）",
-    ) {
+    SettingPanel("链接解析") {
         val parse = {
             if (linkText.isNotBlank() && !parsing) {
                 parsing = true

@@ -111,8 +111,8 @@ fun TvPlayerControls(
     onSelectLine: (Int) -> Unit,
     aspect: VideoAspect,
     onSelectAspect: (VideoAspect) -> Unit,
-    hwDecode: Boolean,
-    onToggleHwDecode: () -> Unit,
+    decodeMode: String,
+    onToggleDecode: () -> Unit,
     danmakuEnabled: Boolean,
     onToggleDanmaku: () -> Unit,
     danmakuTextSp: Int,
@@ -281,9 +281,10 @@ fun TvPlayerControls(
                     modifier = Modifier.focusRequester(buttonFocus[B_ASPECT]),
                 ) { toggleMenu(B_ASPECT) }
                 BarButton(
-                    Icons.Filled.Memory, "解码", if (hwDecode) "硬解" else "软解",
+                    Icons.Filled.Memory, "解码",
+                    when (decodeMode) { "hw" -> "硬解"; "sw" -> "软解"; else -> "自动" },
                     modifier = Modifier.focusRequester(buttonFocus[B_DECODE]),
-                ) { onInteract(); onToggleHwDecode() }
+                ) { onInteract(); onToggleDecode() }
 
                 BarDivider()
 

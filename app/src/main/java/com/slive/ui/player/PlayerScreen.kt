@@ -184,9 +184,16 @@ fun PlayerScreen(
     // 平板：强制横屏；手机：按「手机播放比例」设置（横屏 / 竖屏 / 按视频方向自动）；TV：不干预
     // 设置项必须同步读出真实值作初值：DataStore 异步加载期间若用默认值 (AUTO / 硬解)，
     // 会先按默认值转屏/起播，加载完成后再按真实设置转一次/重建一次播放器
-    val hwDecodeInit = remember { runBlocking { SettingsStore.hwDecode(context).first() } }
+    val decodeModeInit = remember { runBlocking { SettingsStore.decodeMode(context).first() } }
     val orientationInit = remember { runBlocking { SettingsStore.phoneOrientation(context).first() } }
-    val hwDecode by SettingsStore.hwDecode(context).collectAsState(initial = hwDecodeInit)
+    val decodeMode by SettingsStore.decodeMode(context).collectAsState(initial = decodeModeInit)
+    // 「自动」：先硬解；播放失败后改用软解（切换直播间 / 修改解码设置时重置）
+    var autoFellBack by remember(platform, roomId, decodeMode) { mutableStateOf(false) }
+    val hwDecode = when (decodeMode) {
+        SettingsStore.DECODE_HW -> true
+        SettingsStore.DECODE_SW -> false
+        else -> !autoFellBack
+    }
     val orientationName by SettingsStore.phoneOrientation(context)
         .collectAsState(initial = orientationInit)
     val phoneOrientation = PhonePlayOrientation.fromName(orientationName)
@@ -296,7 +303,10 @@ fun PlayerScreen(
         autoReload = 0
     }
     val onPlayError: (Int, Int) -> Unit = { what, extra ->
-        if (viewModel.nextUrl()) {
+        if (decodeMode == SettingsStore.DECODE_AUTO && !autoFellBack) {
+            // 自动解码：硬解失败 → 同一地址改用软解重试一次
+            autoFellBack = true
+        } else if (viewModel.nextUrl()) {
             autoReload = 0
         } else if (autoReload < 2) {
             autoReload++
@@ -376,7 +386,8 @@ fun PlayerScreen(
         DanmakuOverlay(
             events = viewModel.danmakuEvents,
             enabled = danmakuEnabled,
-            textSp = danmakuTextSp.toFloat(),
+            // TV 观看距离远，字号整体放大 2 倍（小/标准/大…各档同比放大）
+            textSp = danmakuTextSp.toFloat() * (if (isTv) 2f else 1f),
             areaRatio = danmakuArea / 100f,
             modifier = Modifier.fillMaxSize()
         )
@@ -495,9 +506,15 @@ fun PlayerScreen(
                 onSelectLine = { viewModel.selectLine(it) },
                 aspect = videoAspect,
                 onSelectAspect = { videoAspect = it },
-                hwDecode = hwDecode,
-                onToggleHwDecode = {
-                    scope.launch { SettingsStore.setHwDecode(context, !hwDecode) }
+                decodeMode = decodeMode,
+                onToggleDecode = {
+                    // 自动 → 硬解 → 软解 → 自动
+                    val next = when (decodeMode) {
+                        SettingsStore.DECODE_AUTO -> SettingsStore.DECODE_HW
+                        SettingsStore.DECODE_HW -> SettingsStore.DECODE_SW
+                        else -> SettingsStore.DECODE_AUTO
+                    }
+                    scope.launch { SettingsStore.setDecodeMode(context, next) }
                 },
                 danmakuEnabled = danmakuEnabled,
                 onToggleDanmaku = { viewModel.toggleDanmaku() },
