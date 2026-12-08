@@ -24,6 +24,11 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -128,7 +133,10 @@ fun FollowScreen(
     FollowRefreshEffects(viewModel)
 
     // null = 全部，否则为平台 id
-    var filter by remember { mutableStateOf<String?>(null) }
+    // rememberSaveable：进入播放页等页面再返回时，保留所选平台与列表滚动位置
+    var filter by rememberSaveable { mutableStateOf<String?>(null) }
+    val listState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
     val context = LocalContext.current
     val platformOrder by remember(context) { SettingsStore.platformOrder(context) }
         .collectAsState(initial = SettingsStore.defaultPlatformOrder())
@@ -187,6 +195,8 @@ fun FollowScreen(
                 items = filtered,
                 followsEmpty = follows.isEmpty(),
                 tablet = false,
+                listState = listState,
+                gridState = gridState,
                 liveStatus = liveStatus,
                 onOpenRoom = onOpenRoom,
                 onToggleTop = { viewModel.toggleTop(it) },
@@ -260,6 +270,8 @@ fun FollowScreen(
                     items = filtered,
                     followsEmpty = follows.isEmpty(),
                     tablet = true,
+                    listState = listState,
+                    gridState = gridState,
                     liveStatus = liveStatus,
                     onOpenRoom = onOpenRoom,
                     onToggleTop = { viewModel.toggleTop(it) },
@@ -349,6 +361,8 @@ private fun FollowList(
     items: List<FollowItem>,
     followsEmpty: Boolean,
     tablet: Boolean,
+    listState: LazyListState,
+    gridState: LazyGridState,
     liveStatus: Map<String, Boolean>,
     onOpenRoom: (String, String) -> Unit,
     onToggleTop: (FollowItem) -> Unit,
@@ -363,6 +377,7 @@ private fun FollowList(
     }
     if (!tablet) {
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -380,6 +395,7 @@ private fun FollowList(
     } else {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 320.dp),
+            state = gridState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),

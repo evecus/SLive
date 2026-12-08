@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +41,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -85,7 +88,11 @@ fun TvFollowScreen(
     val refreshing by viewModel.refreshing.collectAsState()
     FollowRefreshEffects(viewModel)
 
-    var filter by remember { mutableStateOf<String?>(null) }
+    // 以下状态用 rememberSaveable：进入播放页 / 设置页后 composable 会离开组合，
+    // 返回时需要恢复分类、列表滚动位置与最后聚焦的元素
+    var filter by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastFocus by rememberSaveable { mutableStateOf<String?>(null) }  // "nav:<i>" 或 "card:<key>"
+    val gridState = rememberLazyGridState()
     val platformOrder by remember(context) { SettingsStore.platformOrder(context) }
         .collectAsState(initial = SettingsStore.defaultPlatformOrder())
     val tabs = remember(follows, platformOrder) { buildPlatformTabs(follows, platformOrder) }
@@ -105,21 +112,46 @@ fun TvFollowScreen(
     // 导航栏焦点链：平台标签... → 搜索 → 设置 → 刷新
     val navFocus = remember(tabs.size) { List(tabs.size + 3) { FocusRequester() } }
     fun navModifier(i: Int): Modifier = Modifier
+        .onFocusChanged { if (it.hasFocus) lastFocus = "nav:$i" }
         .focusRequester(navFocus[i])
         .focusProperties {
             if (i > 0) up = navFocus[i - 1]
             if (i < navFocus.lastIndex) down = navFocus[i + 1]
         }
-    val firstCardFocus = remember { FocusRequester() }
+    // 返回时要恢复焦点的卡片 key（仅首次组合时读取，之后不随焦点变化，避免 FocusRequester 换绑）
+    val restoreCardKey = remember { lastFocus?.takeIf { it.startsWith("card:") }?.removePrefix("card:") }
+    val restoreNavIndex = remember { lastFocus?.takeIf { it.startsWith("nav:") }?.removePrefix("nav:")?.toIntOrNull() }
+    val cardFocus = remember { FocusRequester() }
+    var focusRestored by remember { mutableStateOf(false) }
 
-    // 进入页面：有关注 → 聚焦第一张卡片；否则聚焦「搜索」
+    // 进入页面：恢复上次焦点；首次进入则 有关注 → 第一张卡片，否则「搜索」
     LaunchedEffect(filtered.isNotEmpty()) {
+        if (focusRestored) return@LaunchedEffect
         delay(120)
         if (filtered.isNotEmpty()) {
-            runCatching { firstCardFocus.requestFocus() }
-        } else {
+            if (restoreNavIndex != null) {
+                focusRestored = true
+                runCatching { navFocus[restoreNavIndex.coerceIn(0, navFocus.lastIndex)].requestFocus() }
+                return@LaunchedEffect
+            }
+            val idx = restoreCardKey
+                ?.let { k -> filtered.indexOfFirst { "${it.platform}:${it.roomId}" == k } }
+                ?.takeIf { it >= 0 } ?: 0
+            focusRestored = true
+            // 目标卡片可能在屏幕外尚未组合，先滚动到位再请求焦点
+            runCatching { gridState.scrollToItem(idx) }
+            delay(50)
+            runCatching { cardFocus.requestFocus() }
+        } else if (restoreCardKey == null) {
+            focusRestored = true
             runCatching { navFocus[tabs.size].requestFocus() }
         }
+    }
+
+    // 目标卡片：恢复位置的卡片，找不到则第一张
+    val targetCardKey = remember(filtered) {
+        restoreCardKey?.takeIf { k -> filtered.any { "${it.platform}:${it.roomId}" == k } }
+            ?: filtered.firstOrNull()?.let { "${it.platform}:${it.roomId}" }
     }
 
     TvScreenBackground {
@@ -256,17 +288,19 @@ fun TvFollowScreen(
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = 330.dp),
                         modifier = Modifier.fillMaxSize(),
+                        state = gridState,
                         contentPadding = PaddingValues(horizontal = 36.dp, vertical = 24.dp),
                         horizontalArrangement = Arrangement.spacedBy(22.dp),
                         verticalArrangement = Arrangement.spacedBy(22.dp),
                     ) {
                         items(filtered, key = { "${it.platform}:${it.roomId}" }) { item ->
-                            val isFirst = item === filtered.first()
+                            val key = "${item.platform}:${item.roomId}"
                             TvFollowCard(
                                 item = item,
                                 isLive = liveStatus["${item.platform}:${item.roomId}"] == true,
                                 onClick = { onOpenRoom(item.platform, item.roomId) },
-                                modifier = if (isFirst) Modifier.focusRequester(firstCardFocus) else Modifier,
+                                onFocusChange = { if (it) lastFocus = "card:$key" },
+                                modifier = if (key == targetCardKey) Modifier.focusRequester(cardFocus) else Modifier,
                             )
                         }
                     }
@@ -313,9 +347,10 @@ private fun TvFollowCard(
     isLive: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onFocusChange: (Boolean) -> Unit = {},
 ) {
     val platformName = SiteManager.byId(item.platform)?.name?.removeSuffix("直播") ?: item.platform
-    TvCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
+    TvCard(onClick = onClick, modifier = modifier.fillMaxWidth(), onFocusChange = onFocusChange) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
