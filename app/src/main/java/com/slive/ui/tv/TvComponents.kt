@@ -61,6 +61,9 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import androidx.tv.material3.Border
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 
 // ---------------------------------------------------------------------------------------------
 // 按钮 / 标签 / 图标按钮
@@ -502,5 +505,99 @@ fun TvToastHost(state: TvToastState, modifier: Modifier = Modifier) {
             .padding(horizontal = 28.dp, vertical = 14.dp),
     ) {
         Text(msg, style = TvType.Label, color = LocalTvColors.current.TextPrimary)
+    }
+}
+
+
+// ---------------------------------------------------------------- TV 网格纵向焦点修正
+
+/**
+ * 海报 / 卡片网格的焦点记录: 每个条目一个 [FocusRequester] + 当前焦点条目序号.
+ * 配合 [tvGridItem] (挂在每个条目上) 与 [tvGridVerticalFocus] (挂在网格上) 使用.
+ */
+class TvGridFocus {
+    internal val requesters = HashMap<Int, FocusRequester>()
+    internal var focusedIndex = -1
+    internal var moving = false
+}
+
+/** 网格条目: 登记焦点请求器并记录焦点所在序号 (修饰链结构恒定). */
+@Composable
+fun Modifier.tvGridItem(helper: TvGridFocus, index: Int): Modifier {
+    val requester = remember(helper, index) { helper.requesters.getOrPut(index) { FocusRequester() } }
+    return this
+        .focusRequester(requester)
+        .onFocusChanged { if (it.hasFocus) helper.focusedIndex = index }
+}
+
+/**
+ * 纵向换行时保持列不变.
+ *
+ * 问题: LazyVerticalGrid 里下一行 / 上一行还没组合 (滚出可视区) 时, Compose 自带的方向键
+ * 焦点搜索找不到同列条目, 焦点会落到下一行第一列. 这里在按键预处理阶段接管上 / 下键:
+ * 目标 = 当前序号 ± 列数 (同列), 目标不在可视区先滚一行, 等它组合后再请求焦点.
+ * 第一行按上 / 最后一行按下 放行默认行为. 左右键不受影响.
+ */
+@Composable
+fun Modifier.tvGridVerticalFocus(
+    state: androidx.compose.foundation.lazy.grid.LazyGridState,
+    helper: TvGridFocus,
+    itemCount: Int,
+    spacing: Dp,
+): Modifier {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val spacingPx = with(androidx.compose.ui.platform.LocalDensity.current) { spacing.toPx() }
+    val count by androidx.compose.runtime.rememberUpdatedState(itemCount)
+    return this.onPreviewKeyEvent { event ->
+        val code = event.nativeKeyEvent.keyCode
+        val down = code == android.view.KeyEvent.KEYCODE_DPAD_DOWN
+        val up = code == android.view.KeyEvent.KEYCODE_DPAD_UP
+        if (!down && !up) return@onPreviewKeyEvent false
+        val from = helper.focusedIndex
+        val total = count
+        if (from < 0 || from >= total) return@onPreviewKeyEvent false
+        val visible = state.layoutInfo.visibleItemsInfo
+        val cols = (visible.maxOfOrNull { it.column } ?: return@onPreviewKeyEvent false) + 1
+        if (cols <= 1) return@onPreviewKeyEvent false
+        val row = from / cols
+        val lastRow = (total - 1) / cols
+        val target = if (down) {
+            if (row >= lastRow) return@onPreviewKeyEvent false
+            minOf(from + cols, total - 1)
+        } else {
+            if (row == 0) return@onPreviewKeyEvent false
+            from - cols
+        }
+        // 抬键事件一并吞掉, 不再交给默认焦点搜索.
+        if (event.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent true
+        if (helper.moving) return@onPreviewKeyEvent true
+        helper.moving = true
+        scope.launch {
+            try {
+                val infos = state.layoutInfo.visibleItemsInfo
+                if (infos.none { it.index == target }) {
+                    val fromInfo = infos.firstOrNull { it.index == from }
+                    if (fromInfo != null) {
+                        val rowH = fromInfo.size.height + spacingPx
+                        state.animateScrollBy(if (down) rowH else -rowH)
+                    }
+                    if (state.layoutInfo.visibleItemsInfo.none { it.index == target }) {
+                        state.scrollToItem(target)
+                    }
+                }
+                repeat(8) {
+                    androidx.compose.runtime.withFrameNanos { }
+                    val ok = try {
+                        helper.requesters[target]?.requestFocus() == true
+                    } catch (_: IllegalStateException) {
+                        false
+                    }
+                    if (ok) return@launch
+                }
+            } finally {
+                helper.moving = false
+            }
+        }
+        true
     }
 }

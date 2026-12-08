@@ -24,7 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -93,6 +93,8 @@ fun TvFollowScreen(
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     var lastFocus by rememberSaveable { mutableStateOf<String?>(null) }  // "nav:<i>" 或 "card:<key>"
     val gridState = rememberLazyGridState()
+    // 纵向换行保持同一列 (见 tvGridVerticalFocus); 切换分类时重置记录.
+    val gridFocus = remember(filter) { TvGridFocus() }
     val platformOrder by remember(context) { SettingsStore.platformOrder(context) }
         .collectAsState(initial = SettingsStore.defaultPlatformOrder())
     val tabs = remember(follows, platformOrder) { buildPlatformTabs(follows, platformOrder) }
@@ -287,20 +289,23 @@ fun TvFollowScreen(
                 } else {
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = 330.dp),
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .tvGridVerticalFocus(gridState, gridFocus, filtered.size, 22.dp),
                         state = gridState,
                         contentPadding = PaddingValues(horizontal = 36.dp, vertical = 24.dp),
                         horizontalArrangement = Arrangement.spacedBy(22.dp),
                         verticalArrangement = Arrangement.spacedBy(22.dp),
                     ) {
-                        items(filtered, key = { "${it.platform}:${it.roomId}" }) { item ->
+                        itemsIndexed(filtered, key = { _, it -> "${it.platform}:${it.roomId}" }) { index, item ->
                             val key = "${item.platform}:${item.roomId}"
                             TvFollowCard(
                                 item = item,
                                 isLive = liveStatus["${item.platform}:${item.roomId}"] == true,
                                 onClick = { onOpenRoom(item.platform, item.roomId) },
                                 onFocusChange = { if (it) lastFocus = "card:$key" },
-                                modifier = if (key == targetCardKey) Modifier.focusRequester(cardFocus) else Modifier,
+                                modifier = (if (key == targetCardKey) Modifier.focusRequester(cardFocus) else Modifier)
+                                    .tvGridItem(gridFocus, index),
                             )
                         }
                     }
