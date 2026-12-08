@@ -64,6 +64,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 
 // ---------------------------------------------------------------------------------------------
 // 按钮 / 标签 / 图标按钮
@@ -587,8 +588,11 @@ fun Modifier.tvGridVerticalFocus(
                 }
                 repeat(8) {
                     androidx.compose.runtime.withFrameNanos { }
+                    // 本项目的 Compose 版本里 requestFocus() 返回 Unit: 条目未组合时会抛
+                    // IllegalStateException, 没抛即视为请求成功.
                     val ok = try {
-                        helper.requesters[target]?.requestFocus() == true
+                        val r = helper.requesters[target]
+                        if (r != null) { r.requestFocus(); true } else false
                     } catch (_: IllegalStateException) {
                         false
                     }
