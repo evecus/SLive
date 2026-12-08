@@ -127,6 +127,7 @@ fun FollowScreen(
     viewModel: FollowViewModel = viewModel(factory = FollowViewModel.Factory(LocalContext.current)),
 ) {
     val follows by viewModel.sorted.collectAsState()
+    val loaded by viewModel.loaded.collectAsState()
     val liveStatus by viewModel.liveStatus.collectAsState()
     val refreshing by viewModel.refreshing.collectAsState()
 
@@ -193,7 +194,7 @@ fun FollowScreen(
 
             FollowList(
                 items = filtered,
-                followsEmpty = follows.isEmpty(),
+                followsEmpty = follows.isEmpty(), loaded = loaded,
                 tablet = false,
                 listState = listState,
                 gridState = gridState,
@@ -268,7 +269,7 @@ fun FollowScreen(
                 }
                 FollowList(
                     items = filtered,
-                    followsEmpty = follows.isEmpty(),
+                    followsEmpty = follows.isEmpty(), loaded = loaded,
                     tablet = true,
                     listState = listState,
                     gridState = gridState,
@@ -360,6 +361,7 @@ private fun FilterRow(
 private fun FollowList(
     items: List<FollowItem>,
     followsEmpty: Boolean,
+    loaded: Boolean,
     tablet: Boolean,
     listState: LazyListState,
     gridState: LazyGridState,
@@ -368,6 +370,10 @@ private fun FollowList(
     onToggleTop: (FollowItem) -> Unit,
     onDelete: (FollowItem) -> Unit,
 ) {
+    if (!loaded) {
+        Box(Modifier.fillMaxSize())
+        return
+    }
     if (items.isEmpty()) {
         CenterHint(
             if (followsEmpty) "暂无关注，点右上角搜索，或去设置页粘贴直播间链接添加" else "该平台下没有直播间",

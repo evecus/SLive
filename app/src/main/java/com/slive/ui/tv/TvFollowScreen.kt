@@ -84,6 +84,7 @@ fun TvFollowScreen(
 ) {
     val context = LocalContext.current
     val follows by viewModel.sorted.collectAsState()
+    val loaded by viewModel.loaded.collectAsState()
     val liveStatus by viewModel.liveStatus.collectAsState()
     val refreshing by viewModel.refreshing.collectAsState()
     FollowRefreshEffects(viewModel)
@@ -127,8 +128,8 @@ fun TvFollowScreen(
     var focusRestored by remember { mutableStateOf(false) }
 
     // 进入页面：恢复上次焦点；首次进入则 有关注 → 第一张卡片，否则「搜索」
-    LaunchedEffect(filtered.isNotEmpty()) {
-        if (focusRestored) return@LaunchedEffect
+    LaunchedEffect(loaded, filtered.isNotEmpty()) {
+        if (!loaded || focusRestored) return@LaunchedEffect
         delay(120)
         if (filtered.isNotEmpty()) {
             if (restoreNavIndex != null) {
@@ -269,7 +270,9 @@ fun TvFollowScreen(
                     }
                 }
 
-                if (filtered.isEmpty()) {
+                if (!loaded) {
+                    Box(modifier = Modifier.fillMaxSize())
+                } else if (filtered.isEmpty()) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(

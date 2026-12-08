@@ -29,11 +29,15 @@ class FollowViewModel(private val appContext: Context) : ViewModel() {
     private val _sorted = MutableStateFlow<List<FollowItem>>(emptyList())
     val sorted: StateFlow<List<FollowItem>> = _sorted
 
+    private val _loaded = MutableStateFlow(false)
+    val loaded: StateFlow<Boolean> = _loaded
+
     init {
         viewModelScope.launch {
             FollowStore.follows(appContext).collect { list ->
                 _follows.value = list
                 _sorted.value = list
+                _loaded.value = true
             }
         }
     }
