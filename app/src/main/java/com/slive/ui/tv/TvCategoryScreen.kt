@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.item as gridItem
+
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
@@ -95,7 +95,7 @@ fun TvCategoryScreen(
         save = { it.toList() },
         restore = { it.toSet() },
     )
-    var expandedGroups by rememberSaveable(state.siteId, saver = expandedSaver) {
+    var expandedGroups by rememberSaveable(state.siteId, stateSaver = expandedSaver) {
         mutableStateOf(setOf<String>())
     }
 
@@ -209,20 +209,20 @@ fun TvCategoryScreen(
                     ) {
                         gridItems.forEachIndexed { index, entry ->
                             when (entry) {
-                                is CategoryGridItem.Header -> gridItem(
+                                is CategoryGridItem.Header -> item(
                                     key = entry.key,
                                     span = { GridItemSpan(maxLineSpan) },
                                 ) {
                                     TvGroupHeader(entry.name)
                                 }
-                                is CategoryGridItem.Card -> gridItem(key = entry.key) {
+                                is CategoryGridItem.Card -> item(key = entry.key) {
                                     TvCategoryTextCard(
                                         name = entry.sub.name,
                                         modifier = Modifier.tvGridItem(gridFocus, index),
                                         onClick = { onOpenCategory(state.siteId, entry.sub.parentId, entry.sub.id, entry.sub.name) },
                                     )
                                 }
-                                is CategoryGridItem.More -> gridItem(key = entry.key) {
+                                is CategoryGridItem.More -> item(key = entry.key) {
                                     TvCategoryTextCard(
                                         name = "显示全部",
                                         modifier = Modifier.tvGridItem(gridFocus, index),
@@ -378,7 +378,7 @@ fun TvCategoryDetailScreen(
                         )
                     }
                     if (state.loading && state.items.isNotEmpty()) {
-                        gridItem(key = "loading", span = { GridItemSpan(maxLineSpan) }) {
+                        item(key = "loading", span = { GridItemSpan(maxLineSpan) }) {
                             Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(32.dp),

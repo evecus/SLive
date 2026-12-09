@@ -46,7 +46,12 @@ object CategoryRepository {
             }
             return null
         }
-        return categories(siteId).firstOrNull { find(listOf(it)) != null }?.let { find(listOf(it)) }
+        for (cat in categories(siteId)) {
+            // 大分区本身也可能就是要找的分区（如抖音首位子分区 = 大分区自身）
+            val self = LiveSubCategory(id = cat.id, name = cat.name, parentId = "", children = cat.children)
+            find(listOf(self))?.let { return it }
+        }
+        return null
     }
 
     fun clear(siteId: String = "") {

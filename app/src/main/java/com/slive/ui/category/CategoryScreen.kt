@@ -24,7 +24,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.item as gridItem
+
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
@@ -305,7 +305,7 @@ internal fun CategoryBody(
         save = { it.toList() },
         restore = { it.toMutableSet() },
     )
-    var expandedGroups by rememberSaveable(state.siteId, saver = expandedSaver) {
+    var expandedGroups by rememberSaveable(state.siteId, stateSaver = expandedSaver) {
         mutableStateOf(mutableSetOf<String>())
     }
 
@@ -324,7 +324,7 @@ internal fun CategoryBody(
     ) {
         gridItems.forEach { entry ->
             when (entry) {
-                is CategoryGridItem.Header -> gridItem(
+                is CategoryGridItem.Header -> item(
                     key = entry.key,
                     span = { GridItemSpan(maxLineSpan) },
                 ) {
@@ -337,13 +337,13 @@ internal fun CategoryBody(
                             .padding(top = 12.dp, bottom = 2.dp, start = 4.dp),
                     )
                 }
-                is CategoryGridItem.Card -> gridItem(key = entry.key) {
+                is CategoryGridItem.Card -> item(key = entry.key) {
                     CategoryTextCard(
                         name = entry.sub.name,
                         onClick = { onOpenCategory(state.siteId, entry.sub) },
                     )
                 }
-                is CategoryGridItem.More -> gridItem(key = entry.key) {
+                is CategoryGridItem.More -> item(key = entry.key) {
                     CategoryTextCard(
                         name = "显示全部",
                         onClick = { expandedGroups = expandedGroups + entry.groupKey },
@@ -504,7 +504,7 @@ private fun CategoryRoomGrid(
                 CategoryRoomCard(item = item, onClick = { onOpenRoom(item.roomId) })
             }
             if (state.loading && state.items.isNotEmpty()) {
-                gridItem(key = "loading", span = { GridItemSpan(maxLineSpan) }) {
+                item(key = "loading", span = { GridItemSpan(maxLineSpan) }) {
                     Box(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                         contentAlignment = Alignment.Center,
