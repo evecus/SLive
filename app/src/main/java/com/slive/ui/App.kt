@@ -9,6 +9,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.compose.NavHost
@@ -71,6 +75,22 @@ fun SliveApp(initialLink: String? = null) {
                     .padding(bottom = padding.calculateBottomPadding())
             ) {
                 composable("follow") {
+                    // 首页(关注页)返回键: 2 秒内连按两次才退出, 第一次只提示.
+                    // 先注册 => 优先级最低, 页内自己的 BackHandler 启用时先由它们消费.
+                    var lastBackAt by remember { mutableStateOf(0L) }
+                    BackHandler {
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (now - lastBackAt < 2000L) {
+                            var ctx: android.content.Context? = context
+                            while (ctx is android.content.ContextWrapper && ctx !is android.app.Activity) {
+                                ctx = ctx.baseContext
+                            }
+                            (ctx as? android.app.Activity)?.finishAndRemoveTask()
+                        } else {
+                            lastBackAt = now
+                            android.widget.Toast.makeText(context, "再按一次返回键退出APP", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
                     if (isTv) TvFollowScreen(
                         onOpenRoom = { platform, roomId ->
                             navController.navigate("player/$platform/${Uri.encode(roomId)}")
