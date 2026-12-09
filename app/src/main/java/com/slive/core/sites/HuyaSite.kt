@@ -404,4 +404,82 @@ class HuyaSite : LiveSite {
             ?.optLong("numFound", 0) ?: 0
         return SearchAnchorResult(hasMore = numFound > page * 20, items = items)
     }
+
+    // ---------------- 分类（移植自 simple_live_core） ----------------
+
+    private var cachedCategories: List<com.slive.core.LiveCategory>? = null
+    private var cachedCategoriesAt = 0L
+
+    override suspend fun getCategories(): List<com.slive.core.LiveCategory> {
+        cachedCategories?.let { cached ->
+            if (System.currentTimeMillis() - cachedCategoriesAt < 15 * 60_000L) return cached
+        }
+        // 固定四个大分组，子分区并行拉取
+        val groups = listOf(
+            "1" to "网游", "2" to "单机", "8" to "娱乐", "3" to "手游",
+        )
+        val subs = groups.map { (gid, _) ->
+            runCatching { getSubCategories(gid) }.getOrDefault(emptyList())
+        }
+        val categories = groups.mapIndexed { i, (gid, name) ->
+            com.slive.core.LiveCategory(id = gid, name = name, children = subs[i])
+        }
+        cachedCategories = categories
+        cachedCategoriesAt = System.currentTimeMillis()
+        return categories
+    }
+
+    private suspend fun getSubCategories(groupId: String): List<com.slive.core.LiveSubCategory> {
+        val result = Http.getJson(
+            "https://live.cdn.huya.com/liveconfig/game/bussLive?bussType=$groupId"
+        )
+        val data = result.optJSONArray("data") ?: return emptyList()
+        val subs = mutableListOf<com.slive.core.LiveSubCategory>()
+        for (i in 0 until data.length()) {
+            val item = data.optJSONObject(i) ?: continue
+            // gid 可能是对象（含 value）/数字/字符串，统一取首个数值
+            val gid = when (val raw = item.opt("gid")) {
+                is org.json.JSONObject -> raw.optString("value", "").split(",").firstOrNull().orEmpty()
+                is Number -> raw.toLong().toString()
+                else -> raw?.toString().orEmpty()
+            }
+            val name = item.optString("gameFullName", "")
+            if (gid.isEmpty() || name.isEmpty()) continue
+            subs.add(com.slive.core.LiveSubCategory(id = gid, name = name, parentId = groupId))
+        }
+        return subs
+    }
+
+    override suspend fun getCategoryRooms(
+        category: com.slive.core.LiveSubCategory,
+        page: Int,
+    ): com.slive.core.LiveCategoryResult {
+        val result = Http.getJson(
+            "https://www.huya.com/cache.php?m=LiveList&do=getLiveListByPage" +
+                "&tagAll=0&gameId=${category.id}&page=$page"
+        )
+        val data = result.optJSONObject("data")
+        val datas = data?.optJSONArray("datas")
+        val items = mutableListOf<com.slive.core.CategoryRoomItem>()
+        datas?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val item = arr.optJSONObject(i) ?: continue
+                var cover = item.optString("screenshot", "")
+                if (!cover.contains("?")) cover += "?x-oss-process=style/w338_h190&"
+                var title = item.optString("introduction", "")
+                if (title.isEmpty()) title = item.optString("roomName", "")
+                items.add(
+                    com.slive.core.CategoryRoomItem(
+                        roomId = item.optString("profileRoom", ""),
+                        title = title,
+                        cover = cover,
+                        userName = item.optString("nick", ""),
+                        online = item.optLong("totalCount", 0),
+                    )
+                )
+            }
+        }
+        val hasMore = (data?.optLong("page", 0) ?: 0) < (data?.optLong("totalPage", 0) ?: 0)
+        return com.slive.core.LiveCategoryResult(hasMore = hasMore, items = items)
+    }
 }

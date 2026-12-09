@@ -1,0 +1,214 @@
+package com.slive.ui.category
+
+import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.slive.core.CategoryRoomItem
+import com.slive.core.LiveCategory
+import com.slive.core.LiveSite
+import com.slive.core.LiveSubCategory
+import com.slive.core.SiteManager
+import com.slive.data.SettingsStore
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * 分类数据仓库：进程内缓存各平台的全量分类。
+ * 拉取失败不缓存，下次进入重试；拉取成功且非空才缓存。
+ */
+object CategoryRepository {
+    private val cache = HashMap<String, List<LiveCategory>>()
+    private val mutex = Mutex()
+
+    suspend fun categories(siteId: String): List<LiveCategory> {
+        cache[siteId]?.let { return it }
+        return mutex.withLock {
+            cache[siteId]?.let { return@withLock it }
+            val site = SiteManager.byId(siteId) ?: return@withLock emptyList()
+            val cats = site.getCategories()
+            if (cats.isNotEmpty()) cache[siteId] = cats
+            cats
+        }
+    }
+
+    /** 在全量分类里递归查找子分区（详情页用） */
+    suspend fun findSubCategory(siteId: String, cateId: String): LiveSubCategory? {
+        fun find(list: List<LiveSubCategory>): LiveSubCategory? {
+            for (sub in list) {
+                if (sub.id == cateId) return sub
+                find(sub.children)?.let { return it }
+            }
+            return null
+        }
+        return categories(siteId).firstOrNull { find(listOf(it)) != null }?.let { find(listOf(it)) }
+    }
+
+    fun clear(siteId: String = "") {
+        if (siteId.isEmpty()) cache.clear() else cache.remove(siteId)
+    }
+}
+
+/**
+ * 分类页状态：siteId 当前平台；categories 当前平台的全量分组。
+ * 平台 Tab 与关注页/搜索页共用「直播平台排序」。
+ */
+class CategoryViewModel(private val context: Context) : ViewModel() {
+
+    data class UiState(
+        val siteId: String = "",
+        val categories: List<LiveCategory> = emptyList(),
+        val loading: Boolean = false,
+        val loaded: Boolean = false,
+        val error: String = "",
+    )
+
+    private val _state = MutableStateFlow(UiState())
+    val state: StateFlow<UiState> = _state.asStateFlow()
+
+    /** 平台 Tab 列表（按设置页排序） */
+    private val _sites = MutableStateFlow(SettingsStore.sitesInOrder(SettingsStore.defaultPlatformOrder()))
+    val sites: StateFlow<List<LiveSite>> = _sites.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val first = SettingsStore.sitesInOrder(SettingsStore.platformOrder(context).first())
+            _sites.value = first
+            val s = _state.value
+            if (s.siteId.isEmpty() && first.isNotEmpty()) {
+                setSite(first.first().id)
+            }
+        }
+        viewModelScope.launch {
+            SettingsStore.platformOrder(context).collect { _sites.value = SettingsStore.sitesInOrder(it) }
+        }
+    }
+
+    fun setSite(siteId: String) {
+        if (_state.value.siteId == siteId && (_state.value.loaded || _state.value.loading)) return
+        _state.value = UiState(siteId = siteId, loading = true)
+        viewModelScope.launch {
+            try {
+                val cats = CategoryRepository.categories(siteId)
+                // 期间用户可能已切到别的平台
+                if (_state.value.siteId != siteId) return@launch
+                _state.value = UiState(
+                    siteId = siteId,
+                    categories = cats,
+                    loaded = true,
+                    error = if (cats.isEmpty()) "该平台暂不支持分类" else "",
+                )
+            } catch (e: Exception) {
+                if (_state.value.siteId != siteId) return@launch
+                _state.value = UiState(siteId = siteId, loaded = true, error = e.message ?: "分类拉取失败")
+            }
+        }
+    }
+
+    class Factory(private val context: Context) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T =
+            CategoryViewModel(context.applicationContext) as T
+    }
+}
+
+/**
+ * 分类详情页状态：
+ *  - 子分区非空（抖音多级分区）→ 展示子分区文字卡片
+ *  - 否则按页加载分区下的直播间，滚动到底自动翻页
+ */
+class CategoryDetailViewModel(
+    private val context: Context,
+    val siteId: String,
+    val cateId: String,
+    val cateName: String,
+    val parentId: String,
+) : ViewModel() {
+
+    data class UiState(
+        val children: List<LiveSubCategory> = emptyList(),
+        val items: List<CategoryRoomItem> = emptyList(),
+        val page: Int = 0,
+        val hasMore: Boolean = false,
+        val loading: Boolean = false,
+        val loaded: Boolean = false,
+        val error: String = "",
+    )
+
+    private val _state = MutableStateFlow(UiState())
+    val state: StateFlow<UiState> = _state.asStateFlow()
+
+    private val loadMutex = Mutex()
+
+    init {
+        viewModelScope.launch {
+            try {
+                val sub = CategoryRepository.findSubCategory(siteId, cateId)
+                if (sub != null && sub.children.isNotEmpty()) {
+                    _state.value = UiState(children = sub.children, loaded = true)
+                    return@launch
+                }
+                loadPageLocked(1)
+            } catch (e: Exception) {
+                _state.value = UiState(loaded = true, error = e.message ?: "分类加载失败")
+            }
+        }
+    }
+
+    fun loadMore() {
+        val s = _state.value
+        if (s.loading || !s.hasMore || s.children.isNotEmpty()) return
+        viewModelScope.launch {
+            loadMutex.withLock {
+                if (_state.value.loading) return@withLock
+                loadPageLocked(_state.value.page + 1)
+            }
+        }
+    }
+
+    private suspend fun loadPageLocked(page: Int) {
+        val site = SiteManager.byId(siteId)
+        if (site == null) {
+            _state.value = _state.value.copy(loading = false, error = "平台不存在", loaded = true)
+            return
+        }
+        _state.value = _state.value.copy(loading = true, error = "")
+        try {
+            val result = site.getCategoryRooms(
+                LiveSubCategory(id = cateId, name = cateName, parentId = parentId),
+                page,
+            )
+            _state.value = _state.value.copy(
+                items = _state.value.items + result.items,
+                page = page,
+                hasMore = result.hasMore,
+                loading = false,
+                loaded = true,
+            )
+        } catch (e: Exception) {
+            _state.value = _state.value.copy(
+                loading = false,
+                hasMore = false,
+                loaded = true,
+                error = e.message ?: "分类直播间加载失败",
+            )
+        }
+    }
+
+    class Factory(
+        private val context: Context,
+        private val siteId: String,
+        private val cateId: String,
+        private val cateName: String,
+        private val parentId: String,
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T =
+            CategoryDetailViewModel(context.applicationContext, siteId, cateId, cateName, parentId) as T
+    }
+}

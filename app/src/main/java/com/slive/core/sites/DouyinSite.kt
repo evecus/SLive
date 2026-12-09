@@ -618,4 +618,136 @@ class DouyinSite : LiveSite {
             .firstNotNullOfOrNull { key -> parseDouyinStatus(value.opt(key)) }
         else -> value.toString().trim().toLongOrNull()
     }
+
+    // ---------------- 分类（移植自 simple_live_core） ----------------
+
+    override suspend fun getCategories(): List<com.slive.core.LiveCategory> {
+        val html = Http.getText("https://live.douyin.com/", requestHeaders())
+        val renderData = extractCategoryRenderData(html)
+        val categoryData = renderData.optJSONArray("categoryData")
+            ?: throw CoreError("抖音分类数据解析失败")
+        val categories = mutableListOf<com.slive.core.LiveCategory>()
+        for (i in 0 until categoryData.length()) {
+            val item = categoryData.optJSONObject(i) ?: continue
+            val partition = item.optJSONObject("partition") ?: continue
+            val id = "${partition.optString("id_str")},${partition.optString("type")}"
+            val name = partition.optString("title", "")
+            val subs = mutableListOf<com.slive.core.LiveSubCategory>()
+            val subPartitions = item.optJSONArray("sub_partition")
+            subPartitions?.let { arr ->
+                for (j in 0 until arr.length()) {
+                    parseSubCategory(arr.optJSONObject(j), id)?.let { subs.add(it) }
+                }
+            }
+            // 首位插入该大分区自身（对齐 Flutter：点进去就是该分区的房间列表）
+            subs.add(0, com.slive.core.LiveSubCategory(id = id, name = name, parentId = id))
+            categories.add(com.slive.core.LiveCategory(id = id, name = name, children = subs))
+        }
+        return categories
+    }
+
+    /** 递归解析子分区（支持多级嵌套） */
+    private fun parseSubCategory(item: JSONObject?, parentId: String): com.slive.core.LiveSubCategory? {
+        if (item == null) return null
+        val partition = item.optJSONObject("partition") ?: return null
+        val id = "${partition.optString("id_str")},${partition.optString("type")}"
+        val name = partition.optString("title", "")
+        val children = mutableListOf<com.slive.core.LiveSubCategory>()
+        val subPartitions = item.optJSONArray("sub_partition")
+        subPartitions?.let { arr ->
+            for (i in 0 until arr.length()) {
+                parseSubCategory(arr.optJSONObject(i), id)?.let { children.add(it) }
+            }
+        }
+        return com.slive.core.LiveSubCategory(id = id, name = name, parentId = parentId, children = children)
+    }
+
+    /**
+     * 从首页 HTML 里提取 `\"categoryData\":` 后的转义 JSON 数组：
+     * 按 字符串/转义/括号深度 状态机扫描出成对的 `[...]`，再反转义解析
+     * （对齐 Flutter _extractCategoryRenderData）。
+     */
+    private fun extractCategoryRenderData(html: String): JSONObject {
+        val marker = "\\\"categoryData\\\":"
+        val markerIndex = html.indexOf(marker)
+        if (markerIndex < 0) throw CoreError("抖音分类数据解析失败")
+        val arrayStart = html.indexOf('[', markerIndex)
+        if (arrayStart < 0) throw CoreError("抖音分类数据解析失败")
+        val sb = StringBuilder()
+        var depth = 0
+        var inString = false
+        var escaped = false
+        for (i in arrayStart until html.length) {
+            val ch = html[i]
+            sb.append(ch)
+            when {
+                escaped -> escaped = false
+                ch == '\\' -> escaped = true
+                ch == '"' -> inString = !inString
+                inString -> {}
+                ch == '[' -> depth++
+                ch == ']' -> {
+                    depth--
+                    if (depth == 0) {
+                        val normalized = sb.toString()
+                            .replace("\\\"", "\"")
+                            .replace("\\/", "/")
+                            .replace("\\\\", "\\")
+                        return runCatching { JSONObject("{\"categoryData\":$normalized}") }
+                            .getOrElse { throw CoreError("抖音分类数据解析失败") }
+                    }
+                }
+            }
+        }
+        throw CoreError("抖音分类数据解析失败")
+    }
+
+    override suspend fun getCategoryRooms(
+        category: com.slive.core.LiveSubCategory,
+        page: Int,
+    ): com.slive.core.LiveCategoryResult {
+        val parts = category.id.split(",")
+        val partitionId = parts.getOrNull(0)?.trim().orEmpty()
+        val partitionType = parts.getOrNull(1)?.trim().orEmpty()
+        if (partitionId.isEmpty() || partitionType.isEmpty()) {
+            throw CoreError("无效的抖音分区 ID：${category.id}")
+        }
+        val offset = (page - 1) * 15
+        val uri = "https://live.douyin.com/webcast/web/partition/detail/room/v2/" +
+            "?aid=6383&app_name=douyin_web&live_id=1&device_platform=web" +
+            "&language=zh-CN&enter_from=link_share&cookie_enabled=true" +
+            "&screen_width=1980&screen_height=1080&browser_language=zh-CN" +
+            "&browser_platform=Win32&browser_name=Edge&browser_version=125.0.0.0" +
+            "&browser_online=true&count=15&offset=$offset" +
+            "&partition=${java.net.URLEncoder.encode(partitionId, "UTF-8")}" +
+            "&partition_type=${java.net.URLEncoder.encode(partitionType, "UTF-8")}" +
+            "&req_from=2"
+        val requestUrl = JsSignEngine.douyinABogusUrl(context(), uri, DEFAULT_UA)
+        val result = Http.getJson(requestUrl, requestHeaders())
+
+        if (result.optInt("status_code", 0) == 444) {
+            throw CoreError("抖音分类接口被限制，请稍后再试")
+        }
+        val data = result.optJSONObject("data")
+        val rooms = data?.optJSONArray("data")
+            ?: throw CoreError("抖音分类接口返回异常，可能已触发访问限制")
+        val items = mutableListOf<com.slive.core.CategoryRoomItem>()
+        for (i in 0 until rooms.length()) {
+            val item = rooms.optJSONObject(i) ?: continue
+            val room = item.optJSONObject("room") ?: continue
+            items.add(
+                com.slive.core.CategoryRoomItem(
+                    roomId = item.optString("web_rid", ""),
+                    title = room.optString("title", ""),
+                    cover = room.optJSONObject("cover")
+                        ?.optJSONArray("url_list")?.optString(0, "") ?: "",
+                    userName = room.optJSONObject("owner")?.optString("nickname", "") ?: "",
+                    // display_value 形如 "1.2万"，无法转数字则保持 0（不展示）
+                    online = room.optJSONObject("room_view_stats")
+                        ?.optString("display_value", "")?.toLongOrNull() ?: 0,
+                )
+            )
+        }
+        return com.slive.core.LiveCategoryResult(hasMore = rooms.length() >= 15, items = items)
+    }
 }

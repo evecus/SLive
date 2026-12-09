@@ -22,6 +22,8 @@ import android.net.Uri
 import com.slive.core.SiteManager
 import com.slive.data.SettingsStore
 import com.slive.ui.account.AccountScreen
+import com.slive.ui.category.CategoryDetailScreen
+import com.slive.ui.category.CategoryScreen
 import com.slive.ui.follow.FollowScreen
 import com.slive.ui.player.PlayerScreen
 import com.slive.ui.search.SearchScreen
@@ -29,6 +31,8 @@ import com.slive.ui.settings.SettingsScreen
 import com.slive.ui.sync.SyncScreen
 import com.slive.ui.theme.SliveTheme
 import com.slive.ui.tv.TvAccountScreen
+import com.slive.ui.tv.TvCategoryDetailScreen
+import com.slive.ui.tv.TvCategoryScreen
 import com.slive.ui.tv.TvFollowScreen
 import com.slive.ui.tv.TvSearchScreen
 import com.slive.ui.tv.TvSettingsScreen
@@ -97,6 +101,7 @@ fun SliveApp(initialLink: String? = null) {
                         },
                         onOpenSettings = { navController.navigate("settings") },
                         onOpenSearch = { navController.navigate("search") },
+                        onOpenCategory = { navController.navigate("category") },
                     ) else FollowScreen(
                         layout = layout,
                         onOpenRoom = { platform, roomId ->
@@ -104,6 +109,61 @@ fun SliveApp(initialLink: String? = null) {
                         },
                         onOpenSettings = { navController.navigate("settings") },
                         onOpenSearch = { navController.navigate("search") },
+                        onOpenCategory = { navController.navigate("category") },
+                    )
+                }
+                composable("category") {
+                    if (isTv) TvCategoryScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenCategory = { platform, parentId, cateId, name ->
+                            navController.navigate(
+                                "categoryDetail/$platform/${Uri.encode(parentId)}/${Uri.encode(cateId)}/${Uri.encode(name)}"
+                            )
+                        },
+                    ) else CategoryScreen(
+                        layout = layout,
+                        onBack = { navController.popBackStack() },
+                        onOpenCategory = { platform, parentId, cateId, name ->
+                            navController.navigate(
+                                "categoryDetail/$platform/${Uri.encode(parentId)}/${Uri.encode(cateId)}/${Uri.encode(name)}"
+                            )
+                        },
+                    )
+                }
+                composable(
+                    "categoryDetail/{platform}/{parentId}/{cateId}/{cateName}",
+                ) { entry ->
+                    val platform = entry.arguments?.getString("platform") ?: ""
+                    val parentId = entry.arguments?.getString("parentId") ?: ""
+                    val cateId = entry.arguments?.getString("cateId") ?: ""
+                    val cateName = entry.arguments?.getString("cateName") ?: ""
+                    val openCategory: (String, String, String, String) -> Unit =
+                        { p, pid, cid, name ->
+                            navController.navigate(
+                                "categoryDetail/$p/${Uri.encode(pid)}/${Uri.encode(cid)}/${Uri.encode(name)}"
+                            )
+                        }
+                    if (isTv) TvCategoryDetailScreen(
+                        platform = platform,
+                        parentId = parentId,
+                        cateId = cateId,
+                        cateName = cateName,
+                        onBack = { navController.popBackStack() },
+                        onOpenCategory = openCategory,
+                        onOpenRoom = { p, roomId ->
+                            navController.navigate("player/$p/${Uri.encode(roomId)}")
+                        },
+                    ) else CategoryDetailScreen(
+                        layout = layout,
+                        platform = platform,
+                        parentId = parentId,
+                        cateId = cateId,
+                        cateName = cateName,
+                        onBack = { navController.popBackStack() },
+                        onOpenCategory = openCategory,
+                        onOpenRoom = { p, roomId ->
+                            navController.navigate("player/$p/${Uri.encode(roomId)}")
+                        },
                     )
                 }
                 composable("search") {

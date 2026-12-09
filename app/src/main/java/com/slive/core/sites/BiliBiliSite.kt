@@ -330,4 +330,69 @@ class BiliBiliSite : LiveSite {
     }
 
     override fun createDanmakuClient(): DanmakuClient = BiliBiliDanmaku()
+
+    // ---------------- 分类（移植自 simple_live_core） ----------------
+
+    override suspend fun getCategories(): List<com.slive.core.LiveCategory> {
+        val result = Http.getJson(
+            "https://api.live.bilibili.com/room/v1/Area/getList?need_entrance=1&parent_id=0",
+            getHeader(),
+        )
+        val data = result.optJSONArray("data") ?: return emptyList()
+        val categories = mutableListOf<com.slive.core.LiveCategory>()
+        for (i in 0 until data.length()) {
+            val item = data.optJSONObject(i) ?: continue
+            val parentId = item.optString("id", "")
+            val subs = mutableListOf<com.slive.core.LiveSubCategory>()
+            val list = item.optJSONArray("list")
+            list?.let { arr ->
+                for (j in 0 until arr.length()) {
+                    val sub = arr.optJSONObject(j) ?: continue
+                    subs.add(
+                        com.slive.core.LiveSubCategory(
+                            id = sub.optString("id", ""),
+                            name = sub.optString("name", ""),
+                            parentId = parentId,
+                        )
+                    )
+                }
+            }
+            categories.add(
+                com.slive.core.LiveCategory(id = parentId, name = item.optString("name", ""), children = subs)
+            )
+        }
+        return categories
+    }
+
+    override suspend fun getCategoryRooms(
+        category: com.slive.core.LiveSubCategory,
+        page: Int,
+    ): com.slive.core.LiveCategoryResult {
+        val result = Http.getJson(
+            "https://api.live.bilibili.com/room/v1/Area/getRoomList?platform=web" +
+                "&parent_area_id=${category.parentId}&area_id=${category.id}" +
+                "&page=$page&page_size=30",
+            getHeader(),
+        )
+        val data = result.optJSONArray("data")
+        val items = mutableListOf<com.slive.core.CategoryRoomItem>()
+        data?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val item = arr.optJSONObject(i) ?: continue
+                var cover = item.optString("cover", "")
+                if (cover.isEmpty()) cover = item.optString("user_cover", "")
+                if (cover.isEmpty()) cover = item.optString("system_cover", "")
+                items.add(
+                    com.slive.core.CategoryRoomItem(
+                        roomId = item.optString("roomid", ""),
+                        title = item.optString("title", ""),
+                        cover = if (cover.isEmpty()) "" else "$cover@400w.jpg",
+                        userName = item.optString("uname", ""),
+                        online = item.optLong("online", 0),
+                    )
+                )
+            }
+        }
+        return com.slive.core.LiveCategoryResult(hasMore = (data?.length() ?: 0) >= 30, items = items)
+    }
 }

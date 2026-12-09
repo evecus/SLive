@@ -23,6 +23,13 @@ interface LiveSite {
     suspend fun searchAnchors(keyword: String, page: Int = 1): SearchAnchorResult =
         SearchAnchorResult(hasMore = false, items = emptyList())
 
+    /** 读取平台的全部分类（默认不支持，返回空） */
+    suspend fun getCategories(): List<LiveCategory> = emptyList()
+
+    /** 读取分类下的直播间（默认不支持，返回空） */
+    suspend fun getCategoryRooms(category: LiveSubCategory, page: Int = 1): LiveCategoryResult =
+        LiveCategoryResult(hasMore = false, items = emptyList())
+
     fun createDanmakuClient(): DanmakuClient
 }
 

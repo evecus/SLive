@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -80,6 +81,7 @@ fun TvFollowScreen(
     onOpenRoom: (platform: String, roomId: String) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenCategory: () -> Unit = {},
     viewModel: FollowViewModel = viewModel(factory = FollowViewModel.Factory(LocalContext.current)),
 ) {
     val context = LocalContext.current
@@ -112,8 +114,8 @@ fun TvFollowScreen(
         filtered.count { liveStatus["${it.platform}:${it.roomId}"] == true }
     }
 
-    // 导航栏焦点链：平台标签... → 搜索 → 设置 → 刷新
-    val navFocus = remember(tabs.size) { List(tabs.size + 3) { FocusRequester() } }
+    // 导航栏焦点链：平台标签... → 分类 → 搜索 → 设置 → 刷新
+    val navFocus = remember(tabs.size) { List(tabs.size + 4) { FocusRequester() } }
     fun navModifier(i: Int): Modifier = Modifier
         .onFocusChanged { if (it.hasFocus) lastFocus = "nav:$i" }
         .focusRequester(navFocus[i])
@@ -214,22 +216,28 @@ fun TvFollowScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     TvNavItem(
+                        label = "分类",
+                        icon = Icons.Filled.Apps,
+                        onClick = onOpenCategory,
+                        modifier = navModifier(tabs.size),
+                    )
+                    TvNavItem(
                         label = "搜索",
                         icon = Icons.Filled.Search,
                         onClick = onOpenSearch,
-                        modifier = navModifier(tabs.size),
+                        modifier = navModifier(tabs.size + 1),
                     )
                     TvNavItem(
                         label = "设置",
                         icon = Icons.Filled.Settings,
                         onClick = onOpenSettings,
-                        modifier = navModifier(tabs.size + 1),
+                        modifier = navModifier(tabs.size + 2),
                     )
                     TvNavItem(
                         label = if (refreshing) "刷新中…" else "刷新",
                         icon = Icons.Filled.Refresh,
                         onClick = { if (!refreshing) viewModel.refresh() },
-                        modifier = navModifier(tabs.size + 2),
+                        modifier = navModifier(tabs.size + 3),
                     )
                 }
             }
@@ -249,9 +257,7 @@ fun TvFollowScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            tabs.firstOrNull { it.platformId == filter }?.label?.let {
-                                if (filter == null) "全部关注" else "$it 关注"
-                            } ?: "全部关注",
+                            tabs.firstOrNull { it.platformId == filter }?.label ?: "全部",
                             style = TvType.Title,
                             color = LocalTvColors.current.TextPrimary,
                         )

@@ -554,4 +554,86 @@ class KuaishouSite : LiveSite {
             liveStatus = isLiveFlag(item.opt("living")),
         )
     }
+
+    // ---------------- 分类（移植自 simple_live_core） ----------------
+
+    override suspend fun getCategories(): List<com.slive.core.LiveCategory> {
+        val groups = listOf(
+            "1" to "热门", "2" to "网游", "3" to "单机", "4" to "手游",
+            "5" to "棋牌", "6" to "娱乐", "7" to "综合", "8" to "文化",
+        )
+        return groups.map { (gid, name) ->
+            com.slive.core.LiveCategory(
+                id = gid,
+                name = name,
+                children = runCatching { getAllSubCategories(gid) }.getOrDefault(emptyList()),
+            )
+        }
+    }
+
+    /** 子分区分页拉全（每页 30，不足一页即结束；失败时停止并返回已取得的） */
+    private suspend fun getAllSubCategories(groupId: String): List<com.slive.core.LiveSubCategory> {
+        val all = mutableListOf<com.slive.core.LiveSubCategory>()
+        var page = 1
+        while (true) {
+            val subs = getSubCategories(groupId, page)
+            all.addAll(subs)
+            if (subs.size < 30) break
+            page++
+        }
+        return all
+    }
+
+    private suspend fun getSubCategories(groupId: String, page: Int): List<com.slive.core.LiveSubCategory> {
+        val result = Http.getJson(
+            "https://live.kuaishou.com/live_api/category/data?type=$groupId&page=$page&size=30",
+            headersWithCookie(),
+        )
+        val list = result.optJSONObject("data")?.optJSONArray("list") ?: return emptyList()
+        val subs = mutableListOf<com.slive.core.LiveSubCategory>()
+        for (i in 0 until list.length()) {
+            val item = list.optJSONObject(i) ?: continue
+            subs.add(
+                com.slive.core.LiveSubCategory(
+                    id = item.optString("id", ""),
+                    name = item.optString("name", ""),
+                    parentId = groupId,
+                )
+            )
+        }
+        return subs
+    }
+
+    override suspend fun getCategoryRooms(
+        category: com.slive.core.LiveSubCategory,
+        page: Int,
+    ): com.slive.core.LiveCategoryResult {
+        // 短 ID 走游戏板块接口，长 ID 走非游戏板块接口（对齐 Flutter）
+        val api = if (category.id.length < 7)
+            "https://live.kuaishou.com/live_api/gameboard/list"
+        else "https://live.kuaishou.com/live_api/non-gameboard/list"
+        val result = Http.getJson(
+            "$api?filterType=0&pageSize=20&gameId=${category.id}&page=$page",
+            headersWithCookie(),
+        )
+        val list = result.optJSONObject("data")?.optJSONArray("list")
+        val items = mutableListOf<com.slive.core.CategoryRoomItem>()
+        list?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val item = arr.optJSONObject(i) ?: continue
+                var cover = item.optString("poster", "")
+                if (cover.isNotEmpty() && !isImage(cover)) cover += ".jpg"
+                items.add(
+                    com.slive.core.CategoryRoomItem(
+                        roomId = item.optJSONObject("author")?.optString("id", "") ?: "",
+                        title = item.optString("caption", ""),
+                        cover = cover,
+                        userName = item.optJSONObject("author")?.optString("name", "") ?: "",
+                        online = parseCount(item.optString("watchingCount", "0")),
+                    )
+                )
+            }
+        }
+        return com.slive.core.LiveCategoryResult(hasMore = items.size >= 20, items = items)
+    }
 }

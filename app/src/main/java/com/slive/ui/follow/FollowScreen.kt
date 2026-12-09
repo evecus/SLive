@@ -33,6 +33,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -124,6 +125,7 @@ fun FollowScreen(
     onOpenRoom: (platform: String, roomId: String) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSearch: () -> Unit = {},
+    onOpenCategory: () -> Unit = {},
     viewModel: FollowViewModel = viewModel(factory = FollowViewModel.Factory(LocalContext.current)),
 ) {
     val follows by viewModel.sorted.collectAsState()
@@ -168,12 +170,14 @@ fun FollowScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("关注", style = MaterialTheme.typography.headlineSmall)
                     Text(
                         subtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.outline
                     )
+                }
+                IconButton(onClick = onOpenCategory) {
+                    Icon(Icons.Filled.Apps, contentDescription = "分类")
                 }
                 IconButton(onClick = { if (!refreshing) viewModel.refresh() }) {
                     if (refreshing) {
@@ -215,11 +219,8 @@ fun FollowScreen(
                     .padding(horizontal = 12.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text(
-                    "关注",
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(start = 12.dp, top = 4.dp, bottom = 12.dp)
-                )
+                // 分类入口（simple_live 分类页，无标题文字）
+                SideNavItem(label = "分类", icon = Icons.Filled.Apps, onClick = onOpenCategory)
 
                 // 平台多时可滚动，避免把下方 搜索/设置/刷新 挤出屏幕
                 Column(
@@ -257,8 +258,7 @@ fun FollowScreen(
             ) {
                 Column(modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 4.dp)) {
                     Text(
-                        tabs.firstOrNull { it.platformId == filter }?.label?.let { if (filter == null) "全部关注" else "$it 关注" }
-                            ?: "全部关注",
+                        tabs.firstOrNull { it.platformId == filter }?.label ?: "全部",
                         style = MaterialTheme.typography.titleLarge
                     )
                     Text(

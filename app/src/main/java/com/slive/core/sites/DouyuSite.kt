@@ -325,4 +325,67 @@ class DouyuSite : LiveSite {
         }
         return SearchAnchorResult(hasMore = items.isNotEmpty(), items = items)
     }
+
+    // ---------------- 分类（移植自 simple_live_core） ----------------
+
+    override suspend fun getCategories(): List<com.slive.core.LiveCategory> {
+        val result = Http.getJson("https://m.douyu.com/api/cate/list")
+        val data = result.optJSONObject("data") ?: return emptyList()
+        val cate2Info = data.optJSONArray("cate2Info")
+        val cate1Info = data.optJSONArray("cate1Info") ?: return emptyList()
+        val categories = mutableListOf<com.slive.core.LiveCategory>()
+        for (i in 0 until cate1Info.length()) {
+            val item = cate1Info.optJSONObject(i) ?: continue
+            val cate1Id = item.optString("cate1Id", "")
+            val subs = mutableListOf<com.slive.core.LiveSubCategory>()
+            cate2Info?.let { arr ->
+                for (j in 0 until arr.length()) {
+                    val sub = arr.optJSONObject(j) ?: continue
+                    if (sub.optString("cate1Id", "") != cate1Id) continue
+                    subs.add(
+                        com.slive.core.LiveSubCategory(
+                            id = sub.optString("cate2Id", ""),
+                            name = sub.optString("cate2Name", ""),
+                            parentId = cate1Id,
+                        )
+                    )
+                }
+            }
+            categories.add(
+                com.slive.core.LiveCategory(id = cate1Id, name = item.optString("cate1Name", ""), children = subs)
+            )
+        }
+        // 按分组 ID 数值升序（对齐 Flutter）
+        return categories.sortedBy { it.id.toIntOrNull() ?: Int.MAX_VALUE }
+    }
+
+    override suspend fun getCategoryRooms(
+        category: com.slive.core.LiveSubCategory,
+        page: Int,
+    ): com.slive.core.LiveCategoryResult {
+        val result = Http.getJson(
+            "https://www.douyu.com/gapi/rkc/directory/mixList/2_${category.id}/$page",
+            requestHeaders(),
+        )
+        val data = result.optJSONObject("data")
+        val rl = data?.optJSONArray("rl")
+        val items = mutableListOf<com.slive.core.CategoryRoomItem>()
+        rl?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val item = arr.optJSONObject(i) ?: continue
+                if (item.optInt("type", 0) != 1) continue
+                items.add(
+                    com.slive.core.CategoryRoomItem(
+                        roomId = item.optString("rid", ""),
+                        title = item.optString("rn", ""),
+                        cover = item.optString("rs16", ""),
+                        userName = item.optString("nn", ""),
+                        online = item.optLong("ol", 0),
+                    )
+                )
+            }
+        }
+        val pageCount = data?.optLong("pgcnt", 0) ?: 0
+        return com.slive.core.LiveCategoryResult(hasMore = page < pageCount, items = items)
+    }
 }

@@ -64,6 +64,35 @@ data class LivePlayQuality(
     val data: Any,
 )
 
+/** 直播分类的大分组（如虎牙的 网游/单机/娱乐/手游） */
+data class LiveCategory(
+    val id: String,
+    val name: String,
+    val children: List<LiveSubCategory> = emptyList(),
+)
+
+/** 大分组下的子分区（如 网游 下的 英雄联盟/CS2） */
+data class LiveSubCategory(
+    val id: String,
+    val name: String,
+    val parentId: String,
+    val children: List<LiveSubCategory> = emptyList(),
+)
+
+/** 分类下直播间的简化模型（文字列表 + 封面网格用） */
+data class CategoryRoomItem(
+    val roomId: String,
+    val title: String,
+    val cover: String,
+    val userName: String,
+    val online: Long = 0,
+)
+
+data class LiveCategoryResult(
+    val hasMore: Boolean,
+    val items: List<CategoryRoomItem>,
+)
+
 data class LivePlayUrl(
     val urls: List<String>,
     val headers: Map<String, String> = emptyMap(),
