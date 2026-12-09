@@ -456,7 +456,7 @@ fun CategoryDetailScreen(
                 state = state,
                 tablet = layout != AppLayout.PHONE,
                 onLoadMore = { viewModel.loadMore() },
-                onOpenRoom = onOpenRoom,
+                onOpenRoom = { roomId -> onOpenRoom(platform, roomId) },
             )
         }
     }
@@ -467,7 +467,7 @@ private fun CategoryRoomGrid(
     state: CategoryDetailViewModel.UiState,
     tablet: Boolean,
     onLoadMore: () -> Unit,
-    onOpenRoom: (String, String) -> Unit,
+    onOpenRoom: (String) -> Unit,
 ) {
     val gridState = rememberLazyGridState()
     // 滚动到接近底部自动加载下一页
