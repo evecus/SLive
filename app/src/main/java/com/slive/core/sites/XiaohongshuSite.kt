@@ -2,10 +2,13 @@ package com.slive.core.sites
 
 import com.slive.core.CoreError
 import com.slive.core.Http
+import com.slive.core.LiveCategory
+import com.slive.core.LiveCategoryResult
 import com.slive.core.LivePlayQuality
 import com.slive.core.LivePlayUrl
 import com.slive.core.LiveRoomDetail
 import com.slive.core.LiveSite
+import com.slive.core.LiveSubCategory
 import com.slive.core.PlatformIdentity
 import com.slive.core.SearchAnchorResult
 import com.slive.core.SearchRoomResult
@@ -43,6 +46,50 @@ class XiaohongshuSite : LiveSite {
     override suspend fun searchAnchors(keyword: String, page: Int): SearchAnchorResult =
         throw CoreError("小红书暂不支持搜索，可通过分享链接添加直播间")
 
+    // ---------------- 分类 ----------------
+
+    /**
+     * 小红书网页直播广场（/livelist）官方分类，2026-12 抓包确认：
+     * GET https://live-room.xiaohongshu.com/api/sns/red/live/web/feed/category
+     * → { categories: [ {id:0,desc:"全部"}, ..., {id:6,desc:"运动户外"} ] }
+     *
+     * 分类名稳定且无需签名即可固化；分类房间列表走 squarefeed 接口，
+     * 需要 x-s / x-s-common 签名与游客会话，当前版本未移植该签名链，见 getCategoryRooms。
+     */
+    private val liveCategories = listOf(
+        "0" to "全部",
+        "1" to "游戏",
+        "2" to "才艺颜值",
+        "3" to "生活分享",
+        "4" to "兴趣手工",
+        "5" to "科技财经",
+        "6" to "运动户外",
+    )
+
+    override suspend fun getCategories(): List<LiveCategory> = listOf(
+        LiveCategory(
+            id = "root",
+            name = "直播分类",
+            children = liveCategories.map { (id, name) ->
+                LiveSubCategory(id = id, name = name, parentId = "root")
+            },
+        )
+    )
+
+    /**
+     * 分类房间列表对应官方接口：
+     * GET https://live-room.xiaohongshu.com/api/sns/red/live/web/feed/v1/squarefeed
+     *     ?source=13&category={id}&pre_source=&extra_info=...&size=27
+     * 该接口强制校验 x-s（当前为 4.4.3，含 x5/x6/x7 扩展字段）与 x-s-common，
+     * 且需要先通过 /api/sns/web/v1/login/activate 建立游客会话。上游 pure_live
+     * 亦未实现该签名链，直接请求会返回 406。这里显式报错，避免分类页显示空白。
+     */
+    override suspend fun getCategoryRooms(
+        category: LiveSubCategory,
+        page: Int,
+    ): LiveCategoryResult = throw CoreError(
+        "小红书「${category.name}」分类房间需要动态签名，暂不支持在应用内浏览；请通过分享链接添加直播间"
+    )
 
     /** 播放请求头：官方 Referer + 与取流一致的移动端 UA */
     private val playHeaders = mapOf(
