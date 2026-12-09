@@ -301,12 +301,12 @@ internal fun CategoryBody(
     }
 
     // 折叠状态：groupKey = "siteId:groupId"，退出页面返回后保留
-    val expandedSaver = Saver<MutableSet<String>, List<String>>(
+    val expandedSaver = Saver<Set<String>, List<String>>(
         save = { it.toList() },
-        restore = { it.toMutableSet() },
+        restore = { it.toSet() },
     )
     var expandedGroups by rememberSaveable(state.siteId, stateSaver = expandedSaver) {
-        mutableStateOf(mutableSetOf<String>())
+        mutableStateOf(setOf<String>())
     }
 
     val gridItems = remember(state.categories, state.siteId, expandedGroups) {
@@ -500,8 +500,10 @@ private fun CategoryRoomGrid(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(state.items, key = { "${it.roomId}:${it.title}" }) { item ->
-                CategoryRoomCard(item = item, onClick = { onOpenRoom(item.roomId) })
+            state.items.forEach { room ->
+                item(key = "${room.roomId}:${room.title}") {
+                    CategoryRoomCard(item = room, onClick = { onOpenRoom(room.roomId) })
+                }
             }
             if (state.loading && state.items.isNotEmpty()) {
                 item(key = "loading", span = { GridItemSpan(maxLineSpan) }) {
