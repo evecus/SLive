@@ -25,7 +25,8 @@ import java.net.URLDecoder
  *    移动端 UA 才有完整房间数据（账号/海外 IP 均可）。
  *  - `roomInfo.status == 2` 表示正在直播；`pullConfig` 是 JSON 字符串，含
  *    `h264[]`（master_url + quality_type/quality_type_name）多线路（m3u8 与带签名 flv）。
- *  - 主播名在 `deeplink` 的 `host_nickname` 参数里（URL 编码）。
+ *  - 主播名优先取 `deeplink` 的 `host_nickname`（URL 编码）；头像在
+ *    `liveStream.roomData.hostInfo.avatar`（已下播时 roomInfo 缺失但 hostInfo 仍在）。
  *
  * 注意：不要再用"按房间号拼 live-source-play-hw 直链 + 200 即开播"的老办法——
  * 实测无效房间号同样返回 200 master playlist，会造成"未开播也显示在线"的假阳性。
@@ -130,12 +131,18 @@ class XiaohongshuSite : LiveSite {
             ?: throw CoreError("小红书直播间页面解析失败，请稍后再试")
         // 房间存在但已下播时，SSR 不会注入 roomInfo —— 判为未开播而不是报错，
         // 否则关注列表的开播检测会把"下播"显示成"房间号无效"
-        val info = state.optJSONObject("liveStream")
-            ?.optJSONObject("roomData")?.optJSONObject("roomInfo")
-        if (info == null || info.optString("roomId", "").isEmpty()) return offlineDetail(roomId)
+        val roomData = state.optJSONObject("liveStream")?.optJSONObject("roomData")
+        val info = roomData?.optJSONObject("roomInfo")
+        // 主播头像/昵称在 hostInfo（与 roomInfo 同级），即使已下播 SSR 也会下发。
+        val hostInfo = roomData?.optJSONObject("hostInfo")
+        val hostAvatar = normalizeAvatar(hostInfo?.optString("avatar", ""))
+        val hostNickname = hostInfo?.optString("nickName", "").orEmpty()
+        if (info == null || info.optString("roomId", "").isEmpty()) {
+            return offlineDetail(roomId, hostAvatar, hostNickname)
+        }
         val status = info.optInt("status", 0) == 2
         val deeplink = info.optString("deeplink", "")
-        val hostName = decodeParam(deeplink, "host_nickname")
+        val hostName = decodeParam(deeplink, "host_nickname").ifEmpty { hostNickname }
         val title = info.optString("roomTitle", "").ifEmpty { "小红书直播 $roomId" }
         val streams = parsePullConfig(info.opt("pullConfig"))
         if (status && streams.isEmpty()) {
@@ -148,7 +155,7 @@ class XiaohongshuSite : LiveSite {
             title = title,
             cover = info.optString("roomCover", ""),
             userName = hostName.ifEmpty { "小红书主播" },
-            userAvatar = "",
+            userAvatar = hostAvatar,
             online = parseCount(info.optString("displayViewerCount", "")),
             status = status,
             url = "https://www.xiaohongshu.com/livestream/$roomId",
@@ -157,13 +164,13 @@ class XiaohongshuSite : LiveSite {
         )
     }
 
-    private fun offlineDetail(roomId: String) = LiveRoomDetail(
+    private fun offlineDetail(roomId: String, avatar: String = "", name: String = "") = LiveRoomDetail(
         platform = id,
         roomId = roomId,
         title = "小红书直播 $roomId",
         cover = "",
-        userName = "小红书主播",
-        userAvatar = "",
+        userName = name.ifEmpty { "小红书主播" },
+        userAvatar = avatar,
         online = 0,
         status = false,
         url = "https://www.xiaohongshu.com/livestream/$roomId",
@@ -256,6 +263,17 @@ class XiaohongshuSite : LiveSite {
             }
         }
         return ""
+    }
+
+    /** 头像 CDN 已支持 https；w/80 小图在 60dp 头像上偏糊，统一提到 240；兼容 // 与 http:// 前缀 */
+    private fun normalizeAvatar(raw: String?): String {
+        if (raw.isNullOrBlank()) return ""
+        val url = when {
+            raw.startsWith("//") -> "https:$raw"
+            raw.startsWith("http://") -> "https://" + raw.removePrefix("http://")
+            else -> raw
+        }
+        return url.replace("/w/80/", "/w/240/")
     }
 
     private fun parseCount(raw: String): Long {

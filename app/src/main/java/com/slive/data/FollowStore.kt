@@ -110,6 +110,41 @@ object FollowStore {
         }
     }
 
+    /** 刷新开播状态时回填的资料；空字段不会覆盖已有值 */
+    data class ProfilePatch(
+        val platform: String,
+        val roomId: String,
+        val avatar: String,
+        val userName: String,
+        val title: String,
+    )
+
+    /** 批量补全关注项资料（主要修复旧数据头像为空） */
+    suspend fun patchProfiles(context: Context, patches: List<ProfilePatch>) {
+        if (patches.isEmpty()) return
+        context.dataStore.edit { prefs ->
+            val list = parseFollows(prefs[KEY_FOLLOWS] ?: "[]").toMutableList()
+            var changed = false
+            patches.forEach { patch ->
+                val idx = list.indexOfFirst {
+                    it.platform == patch.platform && it.roomId == patch.roomId
+                }
+                if (idx < 0) return@forEach
+                val old = list[idx]
+                val updated = old.copy(
+                    avatar = patch.avatar.ifEmpty { old.avatar },
+                    userName = patch.userName.ifEmpty { old.userName },
+                    title = patch.title.ifEmpty { old.title },
+                )
+                if (updated != old) {
+                    list[idx] = updated
+                    changed = true
+                }
+            }
+            if (changed) prefs[KEY_FOLLOWS] = JSONArray(list.map { it.toJson() }).toString()
+        }
+    }
+
     suspend fun current(context: Context): List<FollowItem> =
         parseFollows(context.dataStore.data.first()[KEY_FOLLOWS] ?: "[]")
 

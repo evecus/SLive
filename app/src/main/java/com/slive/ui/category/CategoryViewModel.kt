@@ -11,9 +11,11 @@ import com.slive.core.LiveSubCategory
 import com.slive.core.SiteManager
 import com.slive.data.SettingsStore
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -76,21 +78,30 @@ class CategoryViewModel(private val context: Context) : ViewModel() {
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
 
-    /** 平台 Tab 列表（按设置页排序） */
-    private val _sites = MutableStateFlow(SettingsStore.sitesInOrder(SettingsStore.defaultPlatformOrder()))
-    val sites: StateFlow<List<LiveSite>> = _sites.asStateFlow()
+    /**
+     * 平台 Tab 列表：直接由设置页「直播平台排序」派生，单一数据源。
+     * 不再用 init 里两段 launch 各自读一次再写 _sites，避免初始化与 Flow 收集之间的
+     * 竞态导致分类页停留在默认顺序；设置页改动排序后这里会立即同步。
+     */
+    val sites: StateFlow<List<LiveSite>> = SettingsStore.platformOrder(context)
+        .map { SettingsStore.sitesInOrder(it) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = SettingsStore.sitesInOrder(SettingsStore.defaultPlatformOrder()),
+        )
 
     init {
+        // 排序变化（含首次 emission）时，默认落在排序后的第一个平台；
+        // 用户手动点选的平台在排序未变时不会被覆盖。
         viewModelScope.launch {
-            val first = SettingsStore.sitesInOrder(SettingsStore.platformOrder(context).first())
-            _sites.value = first
-            val s = _state.value
-            if (s.siteId.isEmpty() && first.isNotEmpty()) {
-                setSite(first.first().id)
+            var lastOrder: List<String> = emptyList()
+            sites.collect { ordered ->
+                val ids = ordered.map { it.id }
+                if (ids == lastOrder) return@collect
+                lastOrder = ids
+                if (ordered.isNotEmpty()) setSite(ordered.first().id)
             }
-        }
-        viewModelScope.launch {
-            SettingsStore.platformOrder(context).collect { _sites.value = SettingsStore.sitesInOrder(it) }
         }
     }
 

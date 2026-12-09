@@ -66,6 +66,8 @@ class FollowViewModel(private val appContext: Context) : ViewModel() {
                 val queue = java.util.concurrent.ConcurrentLinkedQueue(interleaveByPlatform(list))
                 // 与 Flutter 一致：全部查完后一次性更新，已开播的据此排到列表上面
                 val result = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+                // 借开播刷新顺带补全旧关注项的头像/昵称/标题（空字段由 FollowStore 忽略）
+                val profiles = java.util.concurrent.ConcurrentHashMap<String, FollowStore.ProfilePatch>()
                 val workers = (1..concurrency).map {
                     viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                         while (true) {
@@ -78,6 +80,22 @@ class FollowViewModel(private val appContext: Context) : ViewModel() {
                                 } ?: continue
                                 val key = "${item.platform}:${item.roomId}"
                                 result[key] = status
+                                // 仅旧数据缺头像/昵称/标题时才额外请求详情补全，
+                                // 不改变其它平台原有的开播检测路径（如 B 站轻量接口）
+                                if (item.avatar.isBlank() || item.userName.isBlank() || item.title.isBlank()) {
+                                    val detail = kotlinx.coroutines.withTimeoutOrNull(8_000) {
+                                        site.getRoomDetail(item.roomId)
+                                    }
+                                    if (detail != null) {
+                                        profiles[key] = FollowStore.ProfilePatch(
+                                            platform = item.platform,
+                                            roomId = item.roomId,
+                                            avatar = detail.userAvatar,
+                                            userName = detail.userName,
+                                            title = detail.title,
+                                        )
+                                    }
+                                }
                             } catch (e: kotlinx.coroutines.CancellationException) {
                                 throw e
                             } catch (e: Exception) {
@@ -87,6 +105,7 @@ class FollowViewModel(private val appContext: Context) : ViewModel() {
                 }
                 workers.forEach { it.join() }
                 _liveStatus.value = result.toMap()
+                FollowStore.patchProfiles(appContext, profiles.values.toList())
             } finally {
                 _refreshing.value = false
             }

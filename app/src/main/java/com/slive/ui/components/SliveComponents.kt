@@ -110,6 +110,8 @@ fun LiveAvatar(
     isLive: Boolean,
     modifier: Modifier = Modifier,
     size: Dp = 56.dp,
+    /** 头像为空时显示昵称首字，避免出现无信息的空白圆 */
+    fallbackText: String? = null,
 ) {
     Box(
         modifier = modifier
@@ -121,12 +123,28 @@ fun LiveAvatar(
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
     ) {
-        AsyncImage(
-            model = model,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
+        val hasImage = when (model) {
+            is String -> model.isNotBlank()
+            null -> false
+            else -> true
+        }
+        if (hasImage) {
+            AsyncImage(
+                model = model,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            val initial = fallbackText?.trim()?.take(1)?.uppercase().orEmpty().ifEmpty { "?" }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    initial,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 

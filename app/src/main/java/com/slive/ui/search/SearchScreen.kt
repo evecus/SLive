@@ -345,7 +345,7 @@ private fun AnchorResultCard(item: SearchAnchorItem, onClick: () -> Unit) {
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LiveAvatar(model = item.avatar, isLive = item.liveStatus, size = 56.dp)
+            LiveAvatar(model = item.avatar, isLive = item.liveStatus, size = 56.dp, fallbackText = item.userName)
             Spacer(Modifier.width(14.dp))
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(

@@ -442,7 +442,7 @@ fun FollowItemCard(
                 .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            LiveAvatar(model = item.avatar, isLive = isLive, size = 60.dp)
+            LiveAvatar(model = item.avatar, isLive = isLive, size = 60.dp, fallbackText = item.userName)
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(

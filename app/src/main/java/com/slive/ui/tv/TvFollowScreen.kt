@@ -383,12 +383,22 @@ private fun TvFollowCard(
                     .clip(CircleShape)
                     .background(LocalTvColors.current.SurfaceHigh),
             ) {
-                AsyncImage(
-                    model = item.avatar,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                if (item.avatar.isNotBlank()) {
+                    AsyncImage(
+                        model = item.avatar,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            item.userName.trim().take(1).uppercase().ifEmpty { "?" },
+                            style = TvType.Heading,
+                            color = LocalContentColor.current,
+                        )
+                    }
+                }
             }
             Spacer(Modifier.width(18.dp))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {

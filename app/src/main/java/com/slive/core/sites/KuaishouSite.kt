@@ -91,10 +91,16 @@ class KuaishouSite : LiveSite {
     private suspend fun parseRoomDetail(text: String, roomId: String): LiveRoomDetail? {
         val state = parseInitialState(text) ?: return null
         val liveroom = state.optJSONObject("liveroom") ?: return null
-        val playList = liveroom.optJSONArray("playList") ?: return null
-        if (playList.length() == 0) return offlineDetail(roomId)
+        // 作者头像/昵称兜底：未开播时 playList 可能为空或作者字段缺失，
+        // 从状态里第一个作者补齐，避免关注项头像空白。
+        val fallbackAuthor = firstAuthor(state)
+        val playList = liveroom.optJSONArray("playList")
+        if (playList == null || playList.length() == 0) {
+            return offlineDetail(roomId, fallbackAuthor.avatar, fallbackAuthor.name)
+        }
 
-        val first = selectLiveRoom(playList, roomId) ?: return null
+        val first = selectLiveRoom(playList, roomId)
+            ?: return offlineDetail(roomId, fallbackAuthor.avatar, fallbackAuthor.name)
         val liveStream = first.optJSONObject("liveStream") ?: JSONObject()
         val author = first.optJSONObject("author") ?: JSONObject()
         val gameInfo = first.optJSONObject("gameInfo") ?: JSONObject()
@@ -129,8 +135,8 @@ class KuaishouSite : LiveSite {
             roomId = realRoomId,
             title = resolveRoomTitle(first, liveStream, gameInfo, author).ifEmpty { "${author.optString("name")}的直播间" },
             cover = cover,
-            userName = author.optString("name", roomId),
-            userAvatar = author.optString("avatar", ""),
+            userName = author.optString("name", "").ifEmpty { fallbackAuthor.name.ifEmpty { roomId } },
+            userAvatar = author.optString("avatar", "").ifEmpty { fallbackAuthor.avatar },
             online = if (isLiving) parseCount(gameInfo.optString("watchingCount", gameInfo.opt("watchingCount")?.toString() ?: "")) else 0,
             status = isLiving,
             url = "https://live.kuaishou.com/u/$realRoomId",
@@ -150,17 +156,31 @@ class KuaishouSite : LiveSite {
         )
     }
 
-    private fun offlineDetail(roomId: String) = LiveRoomDetail(
+    private fun offlineDetail(roomId: String, avatar: String = "", name: String = "") = LiveRoomDetail(
         platform = id,
         roomId = roomId,
-        title = "",
+        title = if (name.isBlank()) "" else "${name}的直播间",
         cover = "",
-        userName = "",
-        userAvatar = "",
+        userName = name.ifEmpty { roomId },
+        userAvatar = avatar,
         online = 0,
         status = false,
         url = "https://live.kuaishou.com/u/$roomId",
     )
+
+    /** 从 SSR 状态的 playList 中取第一个作者的昵称/头像作为兜底 */
+    private fun firstAuthor(state: JSONObject): AuthorProfile {
+        val arr = state.optJSONObject("liveroom")?.optJSONArray("playList") ?: return AuthorProfile("", "")
+        for (i in 0 until arr.length()) {
+            val author = arr.optJSONObject(i)?.optJSONObject("author") ?: continue
+            val name = author.optString("name", "")
+            val avatar = author.optString("avatar", "")
+            if (name.isNotBlank() || avatar.isNotBlank()) return AuthorProfile(name, avatar)
+        }
+        return AuthorProfile("", "")
+    }
+
+    private data class AuthorProfile(val name: String, val avatar: String)
 
     /** 页面未下发弹幕凭证时的补充请求；匿名态通常返回 result=2（需登录） */
     private suspend fun fetchWebsocketInfo(roomId: String, liveStreamId: String): Pair<String, List<String>> {
