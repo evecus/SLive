@@ -253,7 +253,7 @@ fun FollowScreen(
                 )
                 SideNavItem(label = "搜索", icon = Icons.Filled.Search, onClick = onOpenSearch)
                 SideNavItem(label = "分类", icon = Icons.Filled.Apps, onClick = onOpenCategory)
-                SideNavItem(label = "链接解析", icon = Icons.Filled.Link, onClick = { showParseDialog = true })
+                SideNavItem(label = "解析", icon = Icons.Filled.Link, onClick = { showParseDialog = true })
                 SideNavItem(label = "设置", icon = Icons.Filled.Settings, onClick = onOpenSettings)
             }
 

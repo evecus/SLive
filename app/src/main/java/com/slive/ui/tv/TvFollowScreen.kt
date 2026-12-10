@@ -499,7 +499,7 @@ private fun TvLinkParseDialog(
     val firstFocus = remember { FocusRequester() }
 
     TvDialog(
-        title = "链接解析",
+        title = "解析",
         onDismiss = { if (!parsing) onDismiss() },
         initialFocus = firstFocus,
         actions = {
