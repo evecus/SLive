@@ -2,6 +2,7 @@
 
 package com.slive.ui.tv
 
+import android.view.KeyEvent
 import com.slive.ui.tv.LocalTvColors
 
 import androidx.compose.foundation.background
@@ -54,6 +55,8 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -115,6 +118,8 @@ fun TvFollowScreen(
     }
     // 链接解析弹窗状态
     var showParseDialog by remember { mutableStateOf(false) }
+    // 卡片操作弹窗（遥控器菜单键触发）：当前被操作的主播，null 表示不显示
+    var actionItem by remember { mutableStateOf<FollowItem?>(null) }
 
     // 导航栏焦点链：平台标签... → 刷新 → 搜索 → 分类 → 链接解析 → 设置
     val navFocus = remember(tabs.size) { List(tabs.size + 5) { FocusRequester() } }
@@ -316,6 +321,7 @@ fun TvFollowScreen(
                                 item = item,
                                 isLive = liveStatus["${item.platform}:${item.roomId}"] == true,
                                 onClick = { onOpenRoom(item.platform, item.roomId) },
+                                onMenuClick = { actionItem = item },
                                 onFocusChange = { if (it) lastFocus = "card:$key" },
                                 modifier = (if (key == targetCardKey) Modifier.focusRequester(cardFocus) else Modifier)
                                     .tvGridItem(gridFocus, index),
@@ -333,6 +339,22 @@ fun TvFollowScreen(
             onOpenRoom = { platform, roomId ->
                 showParseDialog = false
                 onOpenRoom(platform, roomId)
+            },
+        )
+    }
+
+    // 菜单键弹出的置顶/删除操作弹窗，初始焦点落在「置顶」按钮
+    actionItem?.let { item ->
+        TvFollowActionDialog(
+            item = item,
+            onDismiss = { actionItem = null },
+            onToggleTop = {
+                viewModel.toggleTop(item)
+                actionItem = null
+            },
+            onDelete = {
+                viewModel.remove(item)
+                actionItem = null
             },
         )
     }
@@ -374,11 +396,24 @@ private fun TvFollowCard(
     item: FollowItem,
     isLive: Boolean,
     onClick: () -> Unit,
+    onMenuClick: () -> Unit,
     modifier: Modifier = Modifier,
     onFocusChange: (Boolean) -> Unit = {},
 ) {
     val platformName = SiteManager.byId(item.platform)?.name?.removeSuffix("直播") ?: item.platform
-    TvCard(onClick = onClick, modifier = modifier.fillMaxWidth(), onFocusChange = onFocusChange) {
+    TvCard(
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .onPreviewKeyEvent { event ->
+                // 遥控器「菜单键」替代手机长按，弹出置顶/删除操作弹窗
+                if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_MENU) {
+                    onMenuClick()
+                    true
+                } else false
+            },
+        onFocusChange = onFocusChange,
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -514,5 +549,36 @@ private fun TvLinkParseDialog(
         if (error.isNotEmpty()) {
             Text(error, style = TvType.Caption, color = LocalTvColors.current.Error)
         }
+    }
+}
+
+/** TV 关注卡片操作弹窗（遥控器菜单键触发）：与手机长按弹窗一致，显示主播名/平台，置顶 + 删除，初始焦点落在「置顶」 */
+@Composable
+private fun TvFollowActionDialog(
+    item: FollowItem,
+    onDismiss: () -> Unit,
+    onToggleTop: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val platformName = SiteManager.byId(item.platform)?.name?.removeSuffix("直播") ?: item.platform
+    val topFocus = remember { FocusRequester() }
+    TvDialog(
+        title = item.userName,
+        onDismiss = onDismiss,
+        initialFocus = topFocus,
+        actions = {
+            TvButton(onClick = onDelete) {
+                Text("删除", style = TvType.Label, color = LocalTvColors.current.Error)
+            }
+            TvButton(
+                onClick = onToggleTop,
+                kind = TvButtonKind.Primary,
+                modifier = Modifier.focusRequester(topFocus),
+            ) {
+                Text(if (item.top) "取消置顶" else "置顶", style = TvType.Label)
+            }
+        },
+    ) {
+        Text(platformName, style = TvType.Body, color = LocalTvColors.current.TextSecondary)
     }
 }
