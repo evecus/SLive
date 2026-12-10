@@ -242,7 +242,7 @@ fun TvFollowScreen(
                         modifier = navModifier(tabs.size + 2),
                     )
                     TvNavItem(
-                        label = "链接解析",
+                        label = "解析",
                         icon = Icons.Filled.Link,
                         onClick = { showParseDialog = true },
                         modifier = navModifier(tabs.size + 3),

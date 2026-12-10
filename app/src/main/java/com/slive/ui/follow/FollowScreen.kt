@@ -182,7 +182,7 @@ fun FollowScreen(
             ) {
                 Spacer(modifier = Modifier.weight(1f))
                 IconButton(onClick = { showParseDialog = true }) {
-                    Icon(Icons.Filled.Link, contentDescription = "链接解析")
+                    Icon(Icons.Filled.Link, contentDescription = "解析")
                 }
                 IconButton(onClick = onOpenCategory) {
                     Icon(Icons.Filled.Apps, contentDescription = "分类")
