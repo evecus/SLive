@@ -113,10 +113,6 @@ fun TvFollowScreen(
             .filter { filter == null || it.platform == filter }
             .sortedByDescending { liveStatus["${it.platform}:${it.roomId}"] == true }
     }
-    val liveCount = remember(filtered, liveStatus) {
-        filtered.count { liveStatus["${it.platform}:${it.roomId}"] == true }
-    }
-
     // 链接解析弹窗状态
     var showParseDialog by remember { mutableStateOf(false) }
 
@@ -273,11 +269,6 @@ fun TvFollowScreen(
                             tabs.firstOrNull { it.platformId == filter }?.label ?: "全部",
                             style = TvType.Title,
                             color = LocalTvColors.current.TextPrimary,
-                        )
-                        Text(
-                            "共 ${filtered.size} 位主播 · ${liveCount} 位直播中",
-                            style = TvType.Caption,
-                            color = LocalTvColors.current.TextSecondary,
                         )
                     }
                     if (refreshing) {

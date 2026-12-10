@@ -159,11 +159,6 @@ fun FollowScreen(
             .filter { filter == null || it.platform == filter }
             .sortedByDescending { liveStatus["${it.platform}:${it.roomId}"] == true }
     }
-    val liveCount = remember(filtered, liveStatus) {
-        filtered.count { liveStatus["${it.platform}:${it.roomId}"] == true }
-    }
-    val subtitle = "${filtered.size} 位主播 · $liveCount 位直播中"
-
     // 链接解析弹窗（由设置页迁移而来）
     var showParseDialog by remember { mutableStateOf(false) }
     if (showParseDialog) {
@@ -185,13 +180,7 @@ fun FollowScreen(
                     .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline
-                    )
-                }
+                Spacer(modifier = Modifier.weight(1f))
                 IconButton(onClick = { showParseDialog = true }) {
                     Icon(Icons.Filled.Link, contentDescription = "链接解析")
                 }
@@ -278,11 +267,6 @@ fun FollowScreen(
                     Text(
                         tabs.firstOrNull { it.platformId == filter }?.label ?: "全部",
                         style = MaterialTheme.typography.titleLarge
-                    )
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline
                     )
                 }
                 FollowList(
