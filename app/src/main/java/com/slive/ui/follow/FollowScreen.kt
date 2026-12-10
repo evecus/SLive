@@ -116,7 +116,7 @@ internal fun FollowRefreshEffects(viewModel: FollowViewModel) {
 /**
  * 首页（关注列表）——手机 / 平板版（TV 版见 ui/tv/TvFollowScreen）。
  *  - 手机：大标题 + 统计副标题 + 圆形图标按钮；平台胶囊筛选；单列卡片列表
- *  - 平板：左侧圆角导航栏（平台分类带数量 + 搜索 / 设置 / 刷新）+ 右侧自适应列数卡片网格
+ *  - 平板：左侧圆角导航栏（平台分类带数量 + 刷新 / 搜索 / 分类 / 设置）+ 右侧自适应列数卡片网格
  * 直播中的主播自动排在未开播之前，头像带绿色光环。
  */
 @Composable
@@ -219,10 +219,7 @@ fun FollowScreen(
                     .padding(horizontal = 12.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                // 分类入口（simple_live 分类页，无标题文字）
-                SideNavItem(label = "分类", icon = Icons.Filled.Apps, onClick = onOpenCategory)
-
-                // 平台多时可滚动，避免把下方 搜索/设置/刷新 挤出屏幕
+                // 平台多时可滚动，避免把下方 刷新/搜索/分类/设置 挤出屏幕
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -241,13 +238,14 @@ fun FollowScreen(
                     }
                 }
 
-                SideNavItem(label = "搜索", icon = Icons.Filled.Search, onClick = onOpenSearch)
-                SideNavItem(label = "设置", icon = Icons.Filled.Settings, onClick = onOpenSettings)
                 SideNavItem(
                     label = if (refreshing) "刷新中…" else "刷新",
                     icon = Icons.Filled.Refresh,
                     onClick = { if (!refreshing) viewModel.refresh() }
                 )
+                SideNavItem(label = "搜索", icon = Icons.Filled.Search, onClick = onOpenSearch)
+                SideNavItem(label = "分类", icon = Icons.Filled.Apps, onClick = onOpenCategory)
+                SideNavItem(label = "设置", icon = Icons.Filled.Settings, onClick = onOpenSettings)
             }
 
             Column(

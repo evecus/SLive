@@ -72,7 +72,7 @@ import kotlinx.coroutines.delay
 
 /**
  * TV 首页（关注列表）：
- *  - 左侧导航栏：品牌标题 + 平台分类（带数量）+ 搜索 / 设置 / 刷新
+ *  - 左侧导航栏：品牌标题 + 平台分类（带数量）+ 刷新 / 搜索 / 分类 / 设置
  *  - 右侧：标题与统计 + 自适应列数的关注卡片网格
  * 导航栏上下键按显示顺序显式串联（focusProperties），不受右侧网格几何位置影响。
  */
@@ -114,7 +114,7 @@ fun TvFollowScreen(
         filtered.count { liveStatus["${it.platform}:${it.roomId}"] == true }
     }
 
-    // 导航栏焦点链：平台标签... → 分类 → 搜索 → 设置 → 刷新
+    // 导航栏焦点链：平台标签... → 刷新 → 搜索 → 分类 → 设置
     val navFocus = remember(tabs.size) { List(tabs.size + 4) { FocusRequester() } }
     fun navModifier(i: Int): Modifier = Modifier
         .onFocusChanged { if (it.hasFocus) lastFocus = "nav:$i" }
@@ -148,8 +148,9 @@ fun TvFollowScreen(
             delay(50)
             runCatching { cardFocus.requestFocus() }
         } else if (restoreCardKey == null) {
+            // 无关注时默认聚焦「搜索」（底部第 2 项，索引 tabs.size + 1）
             focusRestored = true
-            runCatching { navFocus[tabs.size].requestFocus() }
+            runCatching { navFocus[tabs.size + 1].requestFocus() }
         }
     }
 
@@ -216,9 +217,9 @@ fun TvFollowScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     TvNavItem(
-                        label = "分类",
-                        icon = Icons.Filled.Apps,
-                        onClick = onOpenCategory,
+                        label = if (refreshing) "刷新中…" else "刷新",
+                        icon = Icons.Filled.Refresh,
+                        onClick = { if (!refreshing) viewModel.refresh() },
                         modifier = navModifier(tabs.size),
                     )
                     TvNavItem(
@@ -228,15 +229,15 @@ fun TvFollowScreen(
                         modifier = navModifier(tabs.size + 1),
                     )
                     TvNavItem(
-                        label = "设置",
-                        icon = Icons.Filled.Settings,
-                        onClick = onOpenSettings,
+                        label = "分类",
+                        icon = Icons.Filled.Apps,
+                        onClick = onOpenCategory,
                         modifier = navModifier(tabs.size + 2),
                     )
                     TvNavItem(
-                        label = if (refreshing) "刷新中…" else "刷新",
-                        icon = Icons.Filled.Refresh,
-                        onClick = { if (!refreshing) viewModel.refresh() },
+                        label = "设置",
+                        icon = Icons.Filled.Settings,
+                        onClick = onOpenSettings,
                         modifier = navModifier(tabs.size + 3),
                     )
                 }

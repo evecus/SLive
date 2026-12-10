@@ -78,7 +78,7 @@ import com.slive.ui.theme.HotOrange
 
 /**
  * 分类页（手机 / 平板版，TV 版见 ui/tv/TvCategoryScreen），移植自 simple_live 的分类页：
- *  - 顶部平台标签（手机=横滚胶囊，平板=左侧导航栏）
+ *  - 平台选择：手机=顶部横滚胶囊；平板=左侧导航栏（不再重复显示顶部胶囊）
  *  - 大分组标题（网游/单机/…）+ 子分区【文字卡片】网格（不显示分类图片）
  *  - 子分区超过 15 个时折叠，末尾出现「显示全部」卡片（与 simple_live 一致）
  */
@@ -163,12 +163,7 @@ fun CategoryScreen(
                     .fillMaxHeight()
                     .windowInsetsPadding(WindowInsets.statusBars),
             ) {
-                PlatformChips(
-                    sites = sites,
-                    current = state.siteId,
-                    onSelect = { viewModel.setSite(it) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                // 平台选择走左侧导航栏，右侧不再重复显示顶部平台胶囊
                 CategoryBody(
                     state = state,
                     gridMinSize = 110.dp,
