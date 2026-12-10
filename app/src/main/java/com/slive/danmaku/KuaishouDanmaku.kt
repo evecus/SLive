@@ -56,14 +56,17 @@ class KuaishouDanmaku : BaseDanmaku() {
 
     override fun onOpen() {
         val a = args ?: return
+        // 对齐 simple_live 的 _KuaishouProtoWriter.writeString：空字符串字段直接跳过，
+        // 不写入 tag + 长度 0 的空字段。快手进房包（payloadType=200）对字段结构敏感，
+        // 空 expTag/attach 写成空字段会让服务端解析出的进房包与预期不一致，导致进房失败、收不到弹幕。
         val payload = PbWriter()
-            .str(1, a.token)
-            .str(2, a.liveStreamId)
+            .strIfNotEmpty(1, a.token)
+            .strIfNotEmpty(2, a.liveStreamId)
             .uint64(3, 0)
             .uint64(4, 0)
-            .str(5, a.expTag)
-            .str(6, a.attach)
-            .str(7, a.pageId)
+            .strIfNotEmpty(5, a.expTag)
+            .strIfNotEmpty(6, a.attach)
+            .strIfNotEmpty(7, a.pageId)
             .toByteArray()
         send(encodeSocketMessage(200, payload))
     }

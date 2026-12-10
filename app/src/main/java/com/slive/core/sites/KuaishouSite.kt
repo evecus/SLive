@@ -71,6 +71,13 @@ class KuaishouSite : LiveSite {
     override suspend fun getRoomDetail(roomId: String): LiveRoomDetail {
         val url = "https://live.kuaishou.com/u/$roomId"
 
+        // 对齐 simple_live 的 _currentCookieHeader()：用户在账号设置里填入的快手登录 Cookie
+        // 属于持续站点状态。快手弹幕的 token / websocketUrls 只在登录态下才由页面下发给前端，
+        // 未合并时匿名请求拿不到凭证，弹幕会因「凭证缺失」而无法启动。因此在首次请求前就合并。
+        if (AccountCookies.kuaishou.isNotBlank()) {
+            mergeCookieHeader(AccountCookies.kuaishou)
+        }
+
         var anonymous: LiveRoomDetail? = null
         val first = runCatching { Http.getTextWithHeaders(url, baseHeaders()) }.getOrNull()
         if (first != null) {
@@ -79,7 +86,7 @@ class KuaishouSite : LiveSite {
         }
         if (anonymous?.status == true) return anonymous
 
-        // 匿名拿不到在播状态时，带上站点 Cookie 再试一次
+        // 匿名拿不到在播状态时，带上（含登录态的）站点 Cookie 再试一次
         if (cookieHeader.isNotBlank()) {
             val second = runCatching { Http.getTextWithHeaders(url, headersWithCookie()) }.getOrNull()
             val cookieDetail = second?.let { runCatching { parseRoomDetail(it.body, roomId) }.getOrNull() }

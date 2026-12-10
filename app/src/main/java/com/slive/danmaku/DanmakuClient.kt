@@ -247,6 +247,15 @@ class PbWriter {
         return this
     }
 
+    /**
+     * 与 simple_live 的 `_KuaishouProtoWriter.writeString` 对齐：值为空时跳过整个字段，
+     * 避免写出只有 tag + 长度 0 的空字段。快手进房包对字段结构敏感，多余空字段会导致进房被拒。
+     */
+    fun strIfNotEmpty(field: Int, value: String): PbWriter {
+        if (value.isEmpty()) return this
+        return str(field, value)
+    }
+
     fun bytes(field: Int, value: ByteArray): PbWriter {
         tag(field, 2)
         varint(value.size.toLong())
