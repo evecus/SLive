@@ -185,17 +185,11 @@ fun SliveApp(initialLink: String? = null) {
                         onBack = { navController.popBackStack() },
                         onOpenSync = { navController.navigate("sync") },
                         onOpenAccount = { navController.navigate("account") },
-                        onOpenRoom = { platform, roomId ->
-                            navController.navigate("player/$platform/${Uri.encode(roomId)}")
-                        },
                     ) else SettingsScreen(
                         layout = layout,
                         onBack = { navController.popBackStack() },
                         onOpenSync = { navController.navigate("sync") },
                         onOpenAccount = { navController.navigate("account") },
-                        onOpenRoom = { platform, roomId ->
-                            navController.navigate("player/$platform/$roomId")
-                        },
                     )
                 }
                 composable("account") {

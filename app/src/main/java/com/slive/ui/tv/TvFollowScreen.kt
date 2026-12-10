@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -42,6 +43,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,10 +71,11 @@ import com.slive.ui.follow.FollowRefreshEffects
 import com.slive.ui.follow.FollowViewModel
 import com.slive.ui.follow.buildPlatformTabs
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * TV 首页（关注列表）：
- *  - 左侧导航栏：品牌标题 + 平台分类（带数量）+ 刷新 / 搜索 / 分类 / 设置
+ *  - 左侧导航栏：品牌标题 + 平台分类（带数量）+ 刷新 / 搜索 / 分类 / 链接解析 / 设置
  *  - 右侧：标题与统计 + 自适应列数的关注卡片网格
  * 导航栏上下键按显示顺序显式串联（focusProperties），不受右侧网格几何位置影响。
  */
@@ -114,8 +117,11 @@ fun TvFollowScreen(
         filtered.count { liveStatus["${it.platform}:${it.roomId}"] == true }
     }
 
-    // 导航栏焦点链：平台标签... → 刷新 → 搜索 → 分类 → 设置
-    val navFocus = remember(tabs.size) { List(tabs.size + 4) { FocusRequester() } }
+    // 链接解析弹窗状态
+    var showParseDialog by remember { mutableStateOf(false) }
+
+    // 导航栏焦点链：平台标签... → 刷新 → 搜索 → 分类 → 链接解析 → 设置
+    val navFocus = remember(tabs.size) { List(tabs.size + 5) { FocusRequester() } }
     fun navModifier(i: Int): Modifier = Modifier
         .onFocusChanged { if (it.hasFocus) lastFocus = "nav:$i" }
         .focusRequester(navFocus[i])
@@ -235,10 +241,16 @@ fun TvFollowScreen(
                         modifier = navModifier(tabs.size + 2),
                     )
                     TvNavItem(
+                        label = "链接解析",
+                        icon = Icons.Filled.Link,
+                        onClick = { showParseDialog = true },
+                        modifier = navModifier(tabs.size + 3),
+                    )
+                    TvNavItem(
                         label = "设置",
                         icon = Icons.Filled.Settings,
                         onClick = onOpenSettings,
-                        modifier = navModifier(tabs.size + 3),
+                        modifier = navModifier(tabs.size + 4),
                     )
                 }
             }
@@ -322,6 +334,16 @@ fun TvFollowScreen(
                 }
             }
         }
+    }
+
+    if (showParseDialog) {
+        TvLinkParseDialog(
+            onDismiss = { showParseDialog = false },
+            onOpenRoom = { platform, roomId ->
+                showParseDialog = false
+                onOpenRoom(platform, roomId)
+            },
+        )
     }
 }
 
@@ -432,6 +454,74 @@ private fun TvFollowCard(
                     )
                 }
             }
+        }
+    }
+}
+
+/** TV 链接解析弹窗（从设置页迁移而来）：遥控器聚焦可见，粘贴分享链接 → 解析 → 打开直播间 */
+@Composable
+private fun TvLinkParseDialog(
+    onDismiss: () -> Unit,
+    onOpenRoom: (platform: String, roomId: String) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var linkText by remember { mutableStateOf("") }
+    var parsing by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    val firstFocus = remember { FocusRequester() }
+
+    TvDialog(
+        title = "链接解析",
+        onDismiss = { if (!parsing) onDismiss() },
+        initialFocus = firstFocus,
+        actions = {
+            TvTextButton("取消", onClick = onDismiss, enabled = !parsing)
+            TvTextButton("粘贴剪贴板", enabled = !parsing, onClick = {
+                val clip = context.getSystemService(android.content.ClipboardManager::class.java)
+                val text = clip?.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+                if (text.isNotEmpty()) linkText = text
+            })
+            TvButton(
+                onClick = {
+                    parsing = true
+                    scope.launch {
+                        try {
+                            val parsed = SiteManager.parseUrl(linkText.trim())
+                            if (parsed != null) {
+                                onOpenRoom(parsed.first.id, parsed.second)
+                            } else {
+                                error = "无法识别链接，请检查内容"
+                            }
+                        } catch (e: Exception) {
+                            error = "解析失败：${e.message}"
+                        } finally {
+                            parsing = false
+                        }
+                    }
+                },
+                enabled = linkText.isNotBlank() && !parsing,
+                kind = TvButtonKind.Primary,
+                modifier = Modifier.focusRequester(firstFocus),
+            ) {
+                if (parsing) {
+                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = Color.White)
+                } else {
+                    Text("解析并打开", style = TvType.Label)
+                }
+            }
+        },
+    ) {
+        TvTextField(
+            value = linkText,
+            onValueChange = { linkText = it; error = "" },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = "https://live.bilibili.com/xxxxx",
+            singleLine = false,
+            minLines = 2,
+        )
+        if (error.isNotEmpty()) {
+            Text(error, style = TvType.Caption, color = LocalTvColors.current.Error)
         }
     }
 }

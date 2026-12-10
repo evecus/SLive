@@ -40,7 +40,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Tv
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -59,16 +58,12 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Text
-import com.slive.core.SiteManager
 import com.slive.data.FollowStore
 import com.slive.data.SettingsStore
 import com.slive.ui.DisplayMode
@@ -99,7 +94,6 @@ fun TvSettingsScreen(
     onBack: () -> Unit,
     onOpenSync: () -> Unit,
     onOpenAccount: () -> Unit,
-    onOpenRoom: (platform: String, roomId: String) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -236,7 +230,7 @@ fun TvSettingsScreen(
                                 .onFailure { scope.launch { toast.show("当前设备没有可用的文件选择器") } }
                         },
                     )
-                    4 -> AccountPage(onOpenAccount = onOpenAccount, onOpenRoom = onOpenRoom, toast = toast)
+                    4 -> AccountPage(onOpenAccount = onOpenAccount, toast = toast)
                     else -> AboutPage()
                 }
                 Spacer(Modifier.height(24.dp))
@@ -477,16 +471,12 @@ private fun FollowPage(
 @Composable
 private fun AccountPage(
     onOpenAccount: () -> Unit,
-    onOpenRoom: (String, String) -> Unit,
     toast: TvToastState,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val douyinCookie by SettingsStore.douyinCookie(context).collectAsState(initial = "")
     val kuaishouCookie by SettingsStore.kuaishouCookie(context).collectAsState(initial = "")
-    var linkText by remember { mutableStateOf("") }
-    var parsing by remember { mutableStateOf(false) }
-
     SettingPanel("账号管理") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("抖音直播" to douyinCookie, "快手直播" to kuaishouCookie).forEach { (label, cookie) ->
@@ -502,61 +492,6 @@ private fun AccountPage(
         }
     }
 
-    SettingPanel("链接解析") {
-        val parse = {
-            if (linkText.isNotBlank() && !parsing) {
-                parsing = true
-                scope.launch {
-                    try {
-                        val parsed = SiteManager.parseUrl(linkText.trim())
-                        if (parsed != null) {
-                            val (site, roomId) = parsed
-                            linkText = ""
-                            onOpenRoom(site.id, roomId)
-                        } else {
-                            toast.show("无法识别链接，请检查内容")
-                        }
-                    } catch (e: Exception) {
-                        toast.show("解析失败：${e.message}")
-                    } finally {
-                        parsing = false
-                    }
-                }
-            }
-            Unit
-        }
-        TvTextField(
-            value = linkText,
-            onValueChange = { linkText = it },
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = "https://live.bilibili.com/xxxxx",
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-            keyboardActions = KeyboardActions(onGo = { parse() }),
-        )
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            TvButton(
-                onClick = parse,
-                enabled = linkText.isNotBlank() && !parsing,
-                kind = TvButtonKind.Primary,
-            ) {
-                if (parsing) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(22.dp),
-                        strokeWidth = 2.dp,
-                        color = Color.White,
-                    )
-                } else {
-                    Text("解析并打开", style = TvType.Label)
-                }
-            }
-            TvTextButton("粘贴剪贴板", onClick = {
-                val clip = context.getSystemService(android.content.ClipboardManager::class.java)
-                val text = clip?.primaryClip?.getItemAt(0)?.text?.toString() ?: ""
-                if (text.isNotEmpty()) linkText = text
-            })
-        }
-    }
 }
 
 @Composable

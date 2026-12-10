@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -44,6 +45,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,6 +54,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +69,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.slive.core.SiteManager
 import com.slive.data.FollowItem
 import com.slive.data.SettingsStore
+import kotlinx.coroutines.launch
 import com.slive.ui.AppLayout
 import com.slive.ui.components.CenterHint
 import com.slive.ui.components.LiveAvatar
@@ -116,7 +120,7 @@ internal fun FollowRefreshEffects(viewModel: FollowViewModel) {
 /**
  * 首页（关注列表）——手机 / 平板版（TV 版见 ui/tv/TvFollowScreen）。
  *  - 手机：大标题 + 统计副标题 + 圆形图标按钮；平台胶囊筛选；单列卡片列表
- *  - 平板：左侧圆角导航栏（平台分类带数量 + 刷新 / 搜索 / 分类 / 设置）+ 右侧自适应列数卡片网格
+ *  - 平板：左侧圆角导航栏（平台分类带数量 + 刷新 / 搜索 / 分类 / 链接解析 / 设置）+ 右侧自适应列数卡片网格
  * 直播中的主播自动排在未开播之前，头像带绿色光环。
  */
 @Composable
@@ -160,6 +164,18 @@ fun FollowScreen(
     }
     val subtitle = "${filtered.size} 位主播 · $liveCount 位直播中"
 
+    // 链接解析弹窗（由设置页迁移而来）
+    var showParseDialog by remember { mutableStateOf(false) }
+    if (showParseDialog) {
+        LinkParseDialog(
+            onDismiss = { showParseDialog = false },
+            onOpenRoom = { platform, roomId ->
+                showParseDialog = false
+                onOpenRoom(platform, roomId)
+            },
+        )
+    }
+
     if (layout == AppLayout.PHONE) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
@@ -175,6 +191,9 @@ fun FollowScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.outline
                     )
+                }
+                IconButton(onClick = { showParseDialog = true }) {
+                    Icon(Icons.Filled.Link, contentDescription = "链接解析")
                 }
                 IconButton(onClick = onOpenCategory) {
                     Icon(Icons.Filled.Apps, contentDescription = "分类")
@@ -245,6 +264,7 @@ fun FollowScreen(
                 )
                 SideNavItem(label = "搜索", icon = Icons.Filled.Search, onClick = onOpenSearch)
                 SideNavItem(label = "分类", icon = Icons.Filled.Apps, onClick = onOpenCategory)
+                SideNavItem(label = "链接解析", icon = Icons.Filled.Link, onClick = { showParseDialog = true })
                 SideNavItem(label = "设置", icon = Icons.Filled.Settings, onClick = onOpenSettings)
             }
 
@@ -496,4 +516,80 @@ fun FollowItemCard(
             }
         )
     }
+}
+
+/** 链接解析弹窗（从设置页迁移而来）：粘贴分享链接 → 解析出平台/房间号 → 打开直播间 */
+@Composable
+internal fun LinkParseDialog(
+    onDismiss: () -> Unit,
+    onOpenRoom: (platform: String, roomId: String) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var linkText by remember { mutableStateOf("") }
+    var parsing by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = { if (!parsing) onDismiss() },
+        title = { Text("链接解析") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = linkText,
+                    onValueChange = { linkText = it; error = "" },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("https://live.bilibili.com/xxxxx") },
+                    minLines = 2,
+                    enabled = !parsing,
+                )
+                Spacer(Modifier.height(6.dp))
+                TextButton(onClick = {
+                    val clip = context.getSystemService(android.content.ClipboardManager::class.java)
+                    val text = clip?.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+                    if (text.isNotEmpty()) linkText = text
+                }, enabled = !parsing) {
+                    Text("粘贴剪贴板")
+                }
+                if (error.isNotEmpty()) {
+                    Text(
+                        error,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = linkText.isNotBlank() && !parsing,
+                onClick = {
+                    parsing = true
+                    scope.launch {
+                        try {
+                            val parsed = SiteManager.parseUrl(linkText.trim())
+                            if (parsed != null) {
+                                onOpenRoom(parsed.first.id, parsed.second)
+                            } else {
+                                error = "无法识别链接，请检查内容"
+                            }
+                        } catch (e: Exception) {
+                            error = "解析失败：${e.message}"
+                        } finally {
+                            parsing = false
+                        }
+                    }
+                },
+            ) {
+                if (parsing) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Text("解析并打开")
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !parsing) { Text("取消") }
+        },
+    )
 }

@@ -28,13 +28,11 @@ import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -53,7 +51,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.slive.core.SiteManager
 import com.slive.data.FollowStore
 import com.slive.data.SettingsStore
 import com.slive.ui.AppLayout
@@ -75,7 +72,6 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenSync: () -> Unit,
     onOpenAccount: () -> Unit = {},
-    onOpenRoom: (platform: String, roomId: String) -> Unit,
     followViewModel: FollowViewModel = viewModel(factory = FollowViewModel.Factory(LocalContext.current)),
 ) {
     val isTv = layout == AppLayout.TV
@@ -87,9 +83,6 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    var linkText by remember { mutableStateOf("") }
-    var parsing by remember { mutableStateOf(false) }
-
     val displayModeName by SettingsStore.displayMode(context).collectAsState(initial = "AUTO")
     val themeMode by com.slive.ui.theme.ThemePrefs.mode(context)
         .collectAsState(initial = com.slive.ui.theme.ThemePrefs.MODE_SYSTEM)
@@ -509,63 +502,6 @@ fun SettingsScreen(
                             TextButton(onClick = { onOpenAccount() }) {
                                 Text("配置", style = buttonStyle)
                             }
-                        }
-                    }
-                }
-            }
-
-            // ---------- 链接解析 ----------
-            SliveCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("链接解析", style = titleStyle)
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = linkText,
-                        onValueChange = { linkText = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("https://live.bilibili.com/xxxxx") },
-                        minLines = 2,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row {
-                        Button(
-                            onClick = {
-                                if (linkText.isBlank() || parsing) return@Button
-                                parsing = true
-                                scope.launch {
-                                    try {
-                                        val parsed = SiteManager.parseUrl(linkText.trim())
-                                        parsed?.let { (site, roomId) ->
-                                            linkText = ""
-                                            onOpenRoom(site.id, roomId)
-                                        } ?: snackbar.showSnackbar("无法识别链接，请检查内容")
-                                    } catch (e: Exception) {
-                                        snackbar.showSnackbar("解析失败：${e.message}")
-                                    } finally {
-                                        parsing = false
-                                    }
-                                }
-                            },
-                            enabled = linkText.isNotBlank() && !parsing,
-                            modifier = Modifier.tvFocusHighlight(isTv, cornerRadius = 20.dp)
-                        ) {
-                            if (parsing) {
-                                CircularProgressIndicator(modifier = Modifier.height(16.dp).width(16.dp), strokeWidth = 2.dp)
-                            } else {
-                                Text("解析并打开", style = buttonStyle)
-                            }
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        OutlinedButton(modifier = Modifier.tvFocusHighlight(isTv, cornerRadius = 20.dp), onClick = {
-                            val clip = context.getSystemService(android.content.ClipboardManager::class.java)
-                            val text = clip?.primaryClip?.getItemAt(0)?.text?.toString() ?: ""
-                            if (text.isNotEmpty()) linkText = text
-                        }) {
-                            Text("粘贴", style = buttonStyle)
                         }
                     }
                 }
