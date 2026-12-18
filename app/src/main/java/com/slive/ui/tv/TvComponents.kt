@@ -63,7 +63,6 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
-import androidx.tv.material3.Glow
 import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Surface
@@ -83,18 +82,18 @@ import androidx.compose.ui.input.key.type
 // 聚焦放大 / 辉光 的完整显示
 // ---------------------------------------------------------------------------------------------
 
-/** 按钮 / 卡片聚焦辉光的外扩半径，与 [Glow] 的 elevation 保持一致。 */
-internal val TV_BUTTON_GLOW = 14.dp
-internal val TV_CARD_GLOW = 18.dp
+/** 聚焦时除放大溢出外额外预留的可见边距（已取消辉光，仅留少量余量给描边）。 */
+internal val TV_BUTTON_GLOW = 4.dp
+internal val TV_CARD_GLOW = 4.dp
 
 /**
- * 让「放大后的焦点框 + 辉光」完整可见。
+ * 让「放大后的焦点框」完整可见。
  *
  * 聚焦放大(graphicsLayer)与辉光都画在布局边界之外，而滚动容器 (verticalScroll / LazyGrid / horizontalScroll)
  * 会沿滚动方向裁剪，且 Compose 默认的「焦点滚入可视区」只保证未放大的布局矩形可见，
  * 条目因此会紧贴容器边缘，放大出去的那圈边框和辉光就被裁掉了。
  *
- * 这里在获得焦点时额外请求滚动，让「放大后的外扩矩形」(布局矩形 + 放大溢出量 + 辉光半径) 整体进入可视区；
+ * 这里在获得焦点时额外请求滚动，让「放大后的外扩矩形」(布局矩形 + 放大溢出量 + 少量余量) 整体进入可视区；
  * 同时聚焦时把条目提到兄弟节点之上 (zIndex)，放大的边框不会被相邻条目盖住。
  *
  * 放在修饰链最前面 (zIndex 需要作用在条目根节点上)，[userModifier] 为调用方传入的修饰符。
@@ -176,9 +175,6 @@ fun TvButton(
             disabledContentColor = LocalTvColors.current.TextPrimary.copy(alpha = 0.35f),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = focusedScale),
-        glow = ClickableSurfaceDefaults.glow(
-            focusedGlow = Glow(elevationColor = LocalTvColors.current.Glow, elevation = TV_BUTTON_GLOW),
-        ),
     ) {
         Row(
             modifier = Modifier.padding(contentPadding),
@@ -286,9 +282,6 @@ fun TvCard(
             focusedBorder = Border(BorderStroke(3.dp, LocalTvColors.current.FocusBorder), shape = shape),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = focusedScale),
-        glow = ClickableSurfaceDefaults.glow(
-            focusedGlow = Glow(elevationColor = LocalTvColors.current.Glow, elevation = TV_CARD_GLOW),
-        ),
         content = content,
     )
 }
