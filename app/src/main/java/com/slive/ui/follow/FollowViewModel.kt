@@ -44,6 +44,11 @@ class FollowViewModel(private val appContext: Context) : ViewModel() {
 
     private var enterRefreshDone = false
 
+    /** 上一次刷新完成的时间 (ms)，0 = 还没刷新过；定时刷新据此补刷，避免离开页面后计时被重置 */
+    @Volatile
+    var lastRefreshAt: Long = 0L
+        private set
+
     /** 进入关注页时调用：仅在「自动刷新」开关开启、且本 ViewModel 尚未做过进入刷新时请求一次开播状态 */
     fun refreshOnEnter() {
         if (enterRefreshDone) return
@@ -104,8 +109,12 @@ class FollowViewModel(private val appContext: Context) : ViewModel() {
                     }
                 }
                 workers.forEach { it.join() }
-                _liveStatus.value = result.toMap()
+                // 超时 / 出错的房间不在 result 里：保留它们上一次的状态，避免被误判成「未开播」
+                // 而在每次刷新时来回跳动
+                val valid = list.map { "${it.platform}:${it.roomId}" }.toSet()
+                _liveStatus.value = _liveStatus.value.filterKeys { it in valid } + result.toMap()
                 FollowStore.patchProfiles(appContext, profiles.values.toList())
+                lastRefreshAt = System.currentTimeMillis()
             } finally {
                 _refreshing.value = false
             }

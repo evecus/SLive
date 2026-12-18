@@ -573,7 +573,9 @@ class TvGridFocus {
 /** 网格条目: 登记焦点请求器并记录焦点所在序号 (修饰链结构恒定). */
 @Composable
 fun Modifier.tvGridItem(helper: TvGridFocus, index: Int): Modifier {
-    val requester = remember(helper, index) { helper.requesters.getOrPut(index) { FocusRequester() } }
+    // 不能 remember: 条目按 key 复用, 列表重排(如开播状态刷新后排序变化)时条目的序号会变,
+    // 缓存旧序号的请求器会让 requesters[index] 指向错误的卡片. 每次组合按当前序号取.
+    val requester = helper.requesters.getOrPut(index) { FocusRequester() }
     return this
         .focusRequester(requester)
         .onFocusChanged { if (it.hasFocus) helper.focusedIndex = index }

@@ -117,6 +117,37 @@ fun TvFollowScreen(
             .filter { filter == null || it.platform == filter }
             .sortedByDescending { liveStatus["${it.platform}:${it.roomId}"] == true }
     }
+    // 刷新开播状态后已开播的主播会排到最前。列表按 key 记忆滚动锚点，原第一张卡片被挤后时
+    // 视口会跟着它走，新排到前面的卡片就滚出了屏幕，焦点也还留在原卡片上。
+    // 所以：排序变化、且用户原本停在顶部（可见的第一项就是原来的第一项）时回到顶部；
+    // 此时若焦点在原来的第一张卡片上（用户还没移动过），把焦点交给新的第一张；
+    // 若焦点在别的卡片上，仅当它被挤出可视区时才移到第一张。用户已向下浏览时不打扰。
+    // 首次组合 / 从播放页返回时顺序没变，不触发，保留恢复的滚动位置与焦点。
+    val prevKeys = remember { arrayOf(filtered.map { "${it.platform}:${it.roomId}" }) }
+    LaunchedEffect(filtered) {
+        val keys = filtered.map { "${it.platform}:${it.roomId}" }
+        val old = prevKeys[0]
+        prevKeys[0] = keys
+        if (keys == old || old.isEmpty() || keys.isEmpty()) return@LaunchedEffect
+        val firstVisible = gridState.layoutInfo.visibleItemsInfo.firstOrNull()?.key
+        if (firstVisible != old.first()) return@LaunchedEffect
+        gridState.scrollToItem(0)
+        val focusedKey = lastFocus?.takeIf { it.startsWith("card:") }?.removePrefix("card:")
+            ?: return@LaunchedEffect
+        withFrameNanosCompat()
+        val stillVisible = gridState.layoutInfo.visibleItemsInfo.any { it.key == focusedKey }
+        if (focusedKey == old.first() || !stillVisible) {
+            repeat(8) {
+                withFrameNanosCompat()
+                val ok = try {
+                    gridFocus.requesters[0]?.let { it.requestFocus(); true } ?: false
+                } catch (_: IllegalStateException) {
+                    false
+                }
+                if (ok) return@LaunchedEffect
+            }
+        }
+    }
     // 链接解析弹窗状态
     var showParseDialog by remember { mutableStateOf(false) }
     // 卡片操作弹窗（遥控器菜单键触发）：当前被操作的主播，null 表示不显示
@@ -583,3 +614,5 @@ private fun TvFollowActionDialog(
         Text(platformName, style = TvType.Body, color = LocalTvColors.current.TextSecondary)
     }
 }
+
+private suspend fun withFrameNanosCompat() { androidx.compose.runtime.withFrameNanos { } }
