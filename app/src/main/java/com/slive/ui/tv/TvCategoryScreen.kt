@@ -134,7 +134,7 @@ fun TvCategoryScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(
-                    modifier = Modifier.padding(start = 12.dp, bottom = 16.dp),
+                    modifier = Modifier.padding(start = 12.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
@@ -150,7 +150,7 @@ fun TvCategoryScreen(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                        .padding(horizontal = 6.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     sites.forEachIndexed { index, site ->
@@ -203,7 +203,7 @@ fun TvCategoryScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .tvGridVerticalFocus(gridState, gridFocus, gridItems.size, 16.dp),
-                        contentPadding = PaddingValues(horizontal = 44.dp, vertical = 24.dp),
+                        contentPadding = PaddingValues(horizontal = 44.dp, vertical = 30.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
@@ -342,7 +342,7 @@ fun TvCategoryDetailScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .tvGridVerticalFocus(gridState, gridFocus, state.children.size, 16.dp),
-                        contentPadding = PaddingValues(horizontal = 44.dp, vertical = 24.dp),
+                        contentPadding = PaddingValues(horizontal = 44.dp, vertical = 30.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
@@ -365,7 +365,7 @@ fun TvCategoryDetailScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .tvGridVerticalFocus(gridState, gridFocus, state.items.size, 22.dp),
-                    contentPadding = PaddingValues(horizontal = 44.dp, vertical = 24.dp),
+                    contentPadding = PaddingValues(horizontal = 44.dp, vertical = 30.dp),
                     horizontalArrangement = Arrangement.spacedBy(22.dp),
                     verticalArrangement = Arrangement.spacedBy(22.dp),
                 ) {

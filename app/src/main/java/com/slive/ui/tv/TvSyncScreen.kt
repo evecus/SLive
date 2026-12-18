@@ -109,7 +109,7 @@ fun TvSyncScreen(onBack: () -> Unit) {
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 48.dp, vertical = 12.dp),
+                    .padding(horizontal = 48.dp, vertical = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 Text("已发现设备（${peers.size}）", style = TvType.Heading, color = LocalTvColors.current.TextPrimary)

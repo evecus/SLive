@@ -100,7 +100,7 @@ fun TvAccountScreen(onBack: () -> Unit) {
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 48.dp, vertical = 12.dp),
+                    .padding(horizontal = 48.dp, vertical = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 Text(

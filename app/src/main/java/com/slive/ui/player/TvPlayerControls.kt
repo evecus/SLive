@@ -230,7 +230,7 @@ fun TvPlayerControls(
                         modifier = Modifier
                             .weight(1f)
                             .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 6.dp, vertical = 8.dp),
+                            .padding(horizontal = 20.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         spec.options.forEachIndexed { i, (value, text) ->
@@ -257,7 +257,7 @@ fun TvPlayerControls(
                     .background(PanelBg, RoundedCornerShape(26.dp))
                     .border(1.dp, TvColors.Outline, RoundedCornerShape(26.dp))
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = 22.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

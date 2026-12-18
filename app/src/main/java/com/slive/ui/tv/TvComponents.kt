@@ -1,10 +1,19 @@
-@file:OptIn(ExperimentalTvMaterial3Api::class)
+@file:OptIn(ExperimentalTvMaterial3Api::class, ExperimentalFoundationApi::class)
 
 package com.slive.ui.tv
 
 import com.slive.ui.tv.LocalTvColors
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -70,6 +79,52 @@ import androidx.compose.ui.input.key.type
 // 按钮 / 标签 / 图标按钮
 // ---------------------------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------------------------
+// 聚焦放大 / 辉光 的完整显示
+// ---------------------------------------------------------------------------------------------
+
+/** 按钮 / 卡片聚焦辉光的外扩半径，与 [Glow] 的 elevation 保持一致。 */
+internal val TV_BUTTON_GLOW = 14.dp
+internal val TV_CARD_GLOW = 18.dp
+
+/**
+ * 让「放大后的焦点框 + 辉光」完整可见。
+ *
+ * 聚焦放大(graphicsLayer)与辉光都画在布局边界之外，而滚动容器 (verticalScroll / LazyGrid / horizontalScroll)
+ * 会沿滚动方向裁剪，且 Compose 默认的「焦点滚入可视区」只保证未放大的布局矩形可见，
+ * 条目因此会紧贴容器边缘，放大出去的那圈边框和辉光就被裁掉了。
+ *
+ * 这里在获得焦点时额外请求滚动，让「放大后的外扩矩形」(布局矩形 + 放大溢出量 + 辉光半径) 整体进入可视区；
+ * 同时聚焦时把条目提到兄弟节点之上 (zIndex)，放大的边框不会被相邻条目盖住。
+ *
+ * 放在修饰链最前面 (zIndex 需要作用在条目根节点上)，[userModifier] 为调用方传入的修饰符。
+ */
+@Composable
+internal fun tvFocusFx(userModifier: Modifier, focusedScale: Float, glow: Dp): Modifier {
+    var focused by remember { mutableStateOf(false) }
+    val size = remember { mutableStateOf(IntSize.Zero) }
+    val requester = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    val glowPx = with(LocalDensity.current) { glow.toPx() }
+    return Modifier
+        .zIndex(if (focused) 1f else 0f)
+        .then(userModifier)
+        .onSizeChanged { size.value = it }
+        .bringIntoViewRequester(requester)
+        .onFocusChanged { state ->
+            focused = state.hasFocus
+            if (state.hasFocus) {
+                val w = size.value.width.toFloat()
+                val h = size.value.height.toFloat()
+                if (w > 0f && h > 0f) {
+                    val mx = w * (focusedScale - 1f) / 2f + glowPx
+                    val my = h * (focusedScale - 1f) / 2f + glowPx
+                    scope.launch { requester.bringIntoView(Rect(-mx, -my, w + mx, h + my)) }
+                }
+            }
+        }
+}
+
 enum class TvButtonKind {
     /** 主操作：蓝底白字 */
     Primary,
@@ -107,7 +162,7 @@ fun TvButton(
     }
     Surface(
         onClick = onClick,
-        modifier = modifier,
+        modifier = tvFocusFx(modifier, focusedScale, TV_BUTTON_GLOW),
         enabled = enabled,
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
@@ -122,7 +177,7 @@ fun TvButton(
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = focusedScale),
         glow = ClickableSurfaceDefaults.glow(
-            focusedGlow = Glow(elevationColor = LocalTvColors.current.Glow, elevation = 14.dp),
+            focusedGlow = Glow(elevationColor = LocalTvColors.current.Glow, elevation = TV_BUTTON_GLOW),
         ),
     ) {
         Row(
@@ -217,7 +272,7 @@ fun TvCard(
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.onFocusChanged { onFocusChange(it.hasFocus) },
+        modifier = tvFocusFx(modifier, focusedScale, TV_CARD_GLOW).onFocusChanged { onFocusChange(it.hasFocus) },
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = LocalTvColors.current.Surface,
@@ -232,7 +287,7 @@ fun TvCard(
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = focusedScale),
         glow = ClickableSurfaceDefaults.glow(
-            focusedGlow = Glow(elevationColor = LocalTvColors.current.Glow, elevation = 18.dp),
+            focusedGlow = Glow(elevationColor = LocalTvColors.current.Glow, elevation = TV_CARD_GLOW),
         ),
         content = content,
     )

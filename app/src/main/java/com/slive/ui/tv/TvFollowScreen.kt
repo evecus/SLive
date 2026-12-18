@@ -181,7 +181,7 @@ fun TvFollowScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(
-                    modifier = Modifier.padding(start = 12.dp, bottom = 16.dp),
+                    modifier = Modifier.padding(start = 12.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
@@ -197,8 +197,8 @@ fun TvFollowScreen(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
-                        // 给聚焦放大 / 辉光留出空间，避免被滚动容器裁掉
-                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                        // 给聚焦放大 / 辉光留出空间 (≥ 辉光半径 14dp + 放大溢出)，避免被滚动容器裁掉
+                        .padding(horizontal = 6.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     tabs.forEachIndexed { index, tab ->
@@ -312,7 +312,7 @@ fun TvFollowScreen(
                             .fillMaxSize()
                             .tvGridVerticalFocus(gridState, gridFocus, filtered.size, 22.dp),
                         state = gridState,
-                        contentPadding = PaddingValues(horizontal = 36.dp, vertical = 24.dp),
+                        contentPadding = PaddingValues(horizontal = 36.dp, vertical = 30.dp),
                         horizontalArrangement = Arrangement.spacedBy(22.dp),
                         verticalArrangement = Arrangement.spacedBy(22.dp),
                     ) {

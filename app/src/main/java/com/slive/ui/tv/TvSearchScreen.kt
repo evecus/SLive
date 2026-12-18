@@ -187,7 +187,7 @@ private fun TvSearchResults(
             state = gridState,
             columns = GridCells.Adaptive(minSize = if (state.searchType == 0) 300.dp else 330.dp),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 44.dp, vertical = 24.dp),
+            contentPadding = PaddingValues(horizontal = 44.dp, vertical = 30.dp),
             horizontalArrangement = Arrangement.spacedBy(22.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
