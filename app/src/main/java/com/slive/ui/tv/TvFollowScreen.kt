@@ -168,7 +168,7 @@ fun TvFollowScreen(
     val cardFocus = remember { FocusRequester() }
     var focusRestored by remember { mutableStateOf(false) }
 
-    // 进入页面：恢复上次焦点；首次进入则 有关注 → 第一张卡片，否则「搜索」
+    // 进入页面：恢复上次焦点；首次进入则 有关注 → 导航栏「全部」，否则「搜索」
     LaunchedEffect(loaded, filtered.isNotEmpty()) {
         if (!loaded || focusRestored) return@LaunchedEffect
         delay(120)
@@ -180,7 +180,14 @@ fun TvFollowScreen(
             }
             val idx = restoreCardKey
                 ?.let { k -> filtered.indexOfFirst { "${it.platform}:${it.roomId}" == k } }
-                ?.takeIf { it >= 0 } ?: 0
+                ?.takeIf { it >= 0 }
+            if (idx == null) {
+                // 首次进入（没有可恢复的卡片）：焦点落在导航栏「全部」。
+                // 开播状态刷新后列表会重新排序，焦点若落在第一张卡片上会被动跟着换人，很突兀。
+                focusRestored = true
+                runCatching { navFocus[0].requestFocus() }
+                return@LaunchedEffect
+            }
             focusRestored = true
             // 目标卡片可能在屏幕外尚未组合，先滚动到位再请求焦点
             runCatching { gridState.scrollToItem(idx) }
