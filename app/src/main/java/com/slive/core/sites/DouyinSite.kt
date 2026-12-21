@@ -504,10 +504,11 @@ class DouyinSite : LiveSite {
                 val q = qualityList.getJSONObject(i)
                 val level = q.optInt("level", 0)
                 val urls = mutableListOf<String>()
-                val hlsIndex = hlsList.size - level
-                if (hlsIndex in hlsList.indices) urls.add(hlsList[hlsIndex])
+                // FLV 是持续推送的单连接，不依赖切片轮询，比 HLS 更抗抖动：FLV 优先，HLS 兜底
                 val flvIndex = flvList.size - level
                 if (flvIndex in flvList.indices) urls.add(flvList[flvIndex])
+                val hlsIndex = hlsList.size - level
+                if (hlsIndex in hlsList.indices) urls.add(hlsList[hlsIndex])
                 if (urls.isNotEmpty()) {
                     qualities.add(LivePlayQuality(q.optString("name", "未知"), level, urls))
                 }
@@ -519,9 +520,9 @@ class DouyinSite : LiveSite {
                 val sdkKey = q.optString("sdk_key", "")
                 val urls = mutableListOf<String>()
                 val main = qualityData.optJSONObject(sdkKey)?.optJSONObject("main")
-                // ExoPlayer 不支持 FLV，HLS 排前
-                main?.optString("hls", "")?.takeIf { it.isNotEmpty() }?.let { urls.add(it) }
+                // FLV 优先（持续推送，抗 CDN 切片抖动），HLS 兜底；播放器对 FLV 有追帧与卡顿检测
                 main?.optString("flv", "")?.takeIf { it.isNotEmpty() }?.let { urls.add(it) }
+                main?.optString("hls", "")?.takeIf { it.isNotEmpty() }?.let { urls.add(it) }
                 if (urls.isNotEmpty()) {
                     qualities.add(LivePlayQuality(q.optString("name", "未知"), q.optInt("level", 0), urls))
                 }

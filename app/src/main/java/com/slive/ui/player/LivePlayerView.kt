@@ -1,6 +1,8 @@
 package com.slive.ui.player
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
@@ -65,6 +67,17 @@ class LivePlayerView @JvmOverloads constructor(
         /** 播放中断（已开播后出错/断流） */
         const val ERR_INTERRUPT = -1001
 
+        /** 卡顿检测：连续缓冲 >= 12s，或 25s 窗口内缓冲 >= 3 次，触发 onStall（冷却 20s） */
+        private const val STALL_CONTINUOUS_MS = 12_000L
+        private const val STALL_WINDOW_MS = 25_000L
+        private const val STALL_COUNT = 3
+        private const val STALL_COOLDOWN_MS = 20_000L
+
+        /** FLV 直播追帧：缓冲领先超过 CATCHUP_HIGH 时加速播放，回落到 CATCHUP_LOW 恢复 1x */
+        private const val CATCHUP_HIGH_MS = 6_000L
+        private const val CATCHUP_LOW_MS = 3_000L
+        private const val CATCHUP_SPEED = 1.08f
+
         /** 共享 HTTP 客户端：超时在这里配，OkHttpDataSource.Factory 没有超时相关方法 */
         val okHttpClient: OkHttpClient by lazy {
             OkHttpClient.Builder()
@@ -89,8 +102,56 @@ class LivePlayerView @JvmOverloads constructor(
     /** 是否因换源主动释放旧播放器（此时不再触发错误回调） */
     private var releasing = false
 
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var isLiveProgressive = false
+    private var catchingUp = false
+    private var lastStallTriggerMs = Long.MIN_VALUE
+    private val stallTimestamps = ArrayDeque<Long>()
+
+    /** 缓冲持续太久（12s）的兜底定时器：缓冲期间没有回调，需要主动计时 */
+    private val continuousStallRunnable = Runnable { triggerStall("continuous") }
+
+    /** FLV 直播追帧：普通渐进流不会自己追直播边缘，卡顿后延迟会累积，缓冲领先过多就小幅加速 */
+    private val catchUpRunnable = object : Runnable {
+        override fun run() {
+            val p = player ?: return
+            if (isLiveProgressive && p.playbackState == Player.STATE_READY) {
+                val ahead = p.bufferedPosition - p.currentPosition
+                if (!catchingUp && ahead > CATCHUP_HIGH_MS) {
+                    catchingUp = true
+                    p.setPlaybackSpeed(CATCHUP_SPEED)
+                } else if (catchingUp && ahead < CATCHUP_LOW_MS) {
+                    catchingUp = false
+                    p.setPlaybackSpeed(1f)
+                }
+            }
+            mainHandler.postDelayed(this, 1_000)
+        }
+    }
+
+    private fun resetStallState() {
+        mainHandler.removeCallbacks(continuousStallRunnable)
+        stallTimestamps.clear()
+        lastStallTriggerMs = Long.MIN_VALUE
+        catchingUp = false
+    }
+
+    private fun triggerStall(reason: String) {
+        if (releasing || !playedOnce) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (lastStallTriggerMs != Long.MIN_VALUE && now - lastStallTriggerMs < STALL_COOLDOWN_MS) return
+        lastStallTriggerMs = now
+        stallTimestamps.clear()
+        mainHandler.removeCallbacks(continuousStallRunnable)
+        Log.w(TAG, "直播持续卡顿($reason) url=${currentRequest?.url}")
+        onStall?.invoke()
+    }
+
     /** 播放失败回调，上层用于切线路/提示 */
     var onError: ((what: Int, extra: Int) -> Unit)? = null
+
+    /** 直播持续卡顿回调（已开播后反复/长时间缓冲），上层用于降清晰度或换线路 */
+    var onStall: (() -> Unit)? = null
 
     /** 视频尺寸回调（宽/高），用于跟随视频方向切屏幕方向 */
     var onVideoSize: ((width: Int, height: Int) -> Unit)? = null
@@ -128,6 +189,8 @@ class LivePlayerView @JvmOverloads constructor(
 
     fun release() {
         releasing = true
+        mainHandler.removeCallbacks(catchUpRunnable)
+        mainHandler.removeCallbacks(continuousStallRunnable)
         currentRequest = null
         player?.let {
             it.removeListener(listener)
@@ -150,6 +213,8 @@ class LivePlayerView @JvmOverloads constructor(
         releasing = false
         playedOnce = false
         currentRequest = req
+        isLiveProgressive = !req.url.substringBefore('?').endsWith(".m3u8", ignoreCase = true)
+        resetStallState()
 
         player?.let {
             it.removeListener(listener)
@@ -174,14 +239,16 @@ class LivePlayerView @JvmOverloads constructor(
             parameters = buildUponParameters().setTunnelingEnabled(false).build()
         }
 
-        // 直播低延迟：小缓冲，够抗抖动即可
+        // HLS：播放点离直播边缘多留一点余量，且卡顿后多攒一会儿再恢复，避免反复停顿。
+        // FLV（渐进流）：不会自己追直播边缘，缓冲上限压低，减少卡顿后累积的旧数据
         val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(
-                /* minBufferMs = */ 15_000,
-                /* maxBufferMs = */ 30_000,
-                /* bufferForPlaybackMs = */ 1_000,
-                /* bufferForPlaybackAfterRebufferMs = */ 2_000,
-            )
+            .apply {
+                if (isLiveProgressive) {
+                    setBufferDurationsMs(6_000, 12_000, 1_000, 2_000)
+                } else {
+                    setBufferDurationsMs(15_000, 30_000, 1_500, 3_000)
+                }
+            }
             .build()
 
         // OkHttp 默认跟随 http<->https 重定向、走 ProxySelector.getDefault()（系统代理自动透传）
@@ -207,9 +274,9 @@ class LivePlayerView @JvmOverloads constructor(
             .setUri(req.url)
             .setLiveConfiguration(
                 MediaItem.LiveConfiguration.Builder()
-                    .setTargetOffsetMs(3_000)
-                    .setMinOffsetMs(2_000)
-                    .setMaxOffsetMs(8_000)
+                    .setTargetOffsetMs(5_000)
+                    .setMinOffsetMs(3_000)
+                    .setMaxOffsetMs(10_000)
                     .build(),
             )
             .build()
@@ -220,6 +287,8 @@ class LivePlayerView @JvmOverloads constructor(
         newPlayer.prepare()
 
         player = newPlayer
+        mainHandler.removeCallbacks(catchUpRunnable)
+        if (isLiveProgressive) mainHandler.postDelayed(catchUpRunnable, 1_000)
         playerView.player = newPlayer
         Log.i(TAG, "ExoPlayer 起播: ${req.url} hw=${req.hwDecode}")
     }
@@ -234,6 +303,19 @@ class LivePlayerView @JvmOverloads constructor(
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            // 卡顿检测：只统计已开播后的缓冲
+            if (playbackState == Player.STATE_BUFFERING && playedOnce && !releasing) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                while (stallTimestamps.isNotEmpty() && now - stallTimestamps.first() > STALL_WINDOW_MS) {
+                    stallTimestamps.removeFirst()
+                }
+                stallTimestamps.addLast(now)
+                mainHandler.removeCallbacks(continuousStallRunnable)
+                mainHandler.postDelayed(continuousStallRunnable, STALL_CONTINUOUS_MS)
+                if (stallTimestamps.size >= STALL_COUNT) triggerStall("repeated")
+            } else {
+                mainHandler.removeCallbacks(continuousStallRunnable)
+            }
             if (playbackState == Player.STATE_READY) {
                 playedOnce = true
             } else if (playbackState == Player.STATE_ENDED && !releasing) {
@@ -262,6 +344,7 @@ fun LivePlayer(
     headers: Map<String, String>,
     onError: ((what: Int, extra: Int) -> Unit)? = null,
     onVideoSize: ((width: Int, height: Int) -> Unit)? = null,
+    onStall: (() -> Unit)? = null,
     hwDecode: Boolean = true,
     aspect: VideoAspect = VideoAspect.DEFAULT,
     modifier: Modifier = Modifier,
@@ -271,6 +354,8 @@ fun LivePlayer(
     errCallback.value = onError
     val sizeCallback = remember { mutableStateOf(onVideoSize) }
     sizeCallback.value = onVideoSize
+    val stallCallback = remember { mutableStateOf(onStall) }
+    stallCallback.value = onStall
 
     AndroidView(
         factory = { ctx ->
@@ -278,6 +363,7 @@ fun LivePlayer(
                 viewRef.value = it
                 it.onError = { w, e -> errCallback.value?.invoke(w, e) }
                 it.onVideoSize = { w, h -> sizeCallback.value?.invoke(w, h) }
+                it.onStall = { stallCallback.value?.invoke() }
                 it.setAspect(aspect)
                 it.play(url, headers, hwDecode)
             }

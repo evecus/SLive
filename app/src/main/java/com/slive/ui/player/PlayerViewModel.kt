@@ -29,6 +29,9 @@ class PlayerViewModel(
     companion object {
         private const val TAG = "slive"
 
+        /** 持续卡顿时最多自动降几档清晰度 */
+        private const val MAX_AUTO_DOWNGRADES = 4
+
         /** 平台缺失时自动探测顺序（B站 short_id 机制最宽容，放最后） */
         private val PROBE_ORDER = listOf("douyu", "huya", "douyin", "kuaishou", "xiaohongshu", "bilibili")
     }
@@ -172,7 +175,30 @@ class PlayerViewModel(
         }
     }
 
-    fun selectQuality(quality: LivePlayQuality) {
+    /** 卡顿自动降档次数（用户手动选清晰度时清零） */
+    private var autoDowngradeCount = 0
+
+    /**
+     * 持续卡顿时的自救：先换下一条线路（保持画质），线路用完再降一档清晰度（最多 4 次）。
+     * 返回 true 表示已采取动作。
+     */
+    fun onPersistentStall(): Boolean {
+        if (nextUrl()) {
+            android.util.Log.i(TAG, "持续卡顿 → 切换线路 index=${_urlIndex.value}")
+            return true
+        }
+        if (autoDowngradeCount >= MAX_AUTO_DOWNGRADES) return false
+        val sorted = _qualities.value.sortedByDescending { it.sort }
+        val cur = sorted.indexOfFirst { it == _selectedQuality.value }
+        val lower = sorted.getOrNull(cur + 1) ?: return false
+        autoDowngradeCount++
+        android.util.Log.i(TAG, "持续卡顿 → 降清晰度 ${lower.quality} ($autoDowngradeCount/$MAX_AUTO_DOWNGRADES)")
+        selectQuality(lower, auto = true)
+        return true
+    }
+
+    fun selectQuality(quality: LivePlayQuality, auto: Boolean = false) {
+        if (!auto) autoDowngradeCount = 0
         val s = site ?: return
         val detail = _detail.value ?: return
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {

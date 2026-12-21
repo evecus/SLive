@@ -365,6 +365,8 @@ fun PlayerScreen(
                     url = currentUrl,
                     headers = currentHeaders,
                     onError = onPlayError,
+                    // 已开播后持续/反复缓冲：换线路或降清晰度
+                    onStall = { viewModel.onPersistentStall() },
                     // AUTO 模式需要知道视频方向来决定屏幕方向
                     onVideoSize = { w, h ->
                         if (w > 0 && h > 0) {
