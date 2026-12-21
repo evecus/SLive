@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -96,7 +97,7 @@ class KuaishouDanmaku : DanmakuClient {
         report(first)
         var wait = first.pullDelayMs
         var failures = 0
-        while (isActive) {
+        while (currentCoroutineContext().isActive) {
             delay(wait)
             try {
                 val next = fetch(a)
@@ -201,7 +202,7 @@ class KuaishouDanmaku : DanmakuClient {
                 val content = feed.optString("content", "").trim()
                 if (content.isEmpty()) continue
                 val author = feed.optJSONObject("author")
-                val userName = author?.optString("userName", "")?.trim().takeIf { it.isNotEmpty() }
+                val userName = author?.optString("userName", "")?.trim()?.takeIf { it.isNotEmpty() }
                     ?: "快手用户"
                 messages.add(
                     DanmakuMessage(DanmakuMessage.TYPE_CHAT, userName, content, 0L)
