@@ -197,6 +197,8 @@ object SettingsStore {
     private val KEY_FOLLOW_AUTO_REFRESH = stringPreferencesKey("follow_auto_refresh")
     private val KEY_FOLLOW_REFRESH_MINUTES = stringPreferencesKey("follow_refresh_minutes")
     private val KEY_DANMAKU_TEXT_SP = stringPreferencesKey("danmaku_text_sp")
+    /** TV 弹幕字号独立存储：与手机共用会互相污染档位，故单独存。默认 28（对应 TV 档位表中间档） */
+    private val KEY_DANMAKU_TEXT_SP_TV = stringPreferencesKey("danmaku_text_sp_tv")
     private val KEY_DANMAKU_AREA = stringPreferencesKey("danmaku_area_percent")
     private val KEY_PLATFORM_ORDER = stringPreferencesKey("platform_order")
     private val KEY_COOKIE_DOUYIN = stringPreferencesKey("cookie_douyin")
@@ -343,12 +345,20 @@ object SettingsStore {
         context.dataStore.edit { it[KEY_FOLLOW_REFRESH_MINUTES] = minutes.toString() }
     }
 
-    /** 弹幕字号（sp），默认 16 */
+    /** 弹幕字号（sp），手机默认 16 */
     fun danmakuTextSp(context: Context): Flow<Int> =
         context.dataStore.data.map { it[KEY_DANMAKU_TEXT_SP]?.toIntOrNull() ?: 16 }
 
     suspend fun setDanmakuTextSp(context: Context, sp: Int) {
         context.dataStore.edit { it[KEY_DANMAKU_TEXT_SP] = sp.toString() }
+    }
+
+    /** TV 弹幕字号（sp），档位 18/23/28/33/38，默认 28 */
+    fun danmakuTextSpTv(context: Context): Flow<Int> =
+        context.dataStore.data.map { it[KEY_DANMAKU_TEXT_SP_TV]?.toIntOrNull() ?: 28 }
+
+    suspend fun setDanmakuTextSpTv(context: Context, sp: Int) {
+        context.dataStore.edit { it[KEY_DANMAKU_TEXT_SP_TV] = sp.toString() }
     }
 
     /** 弹幕屏占比（10/25/50/75/100），表示弹幕从屏幕顶部开始占屏幕高度的百分比，默认 25 */

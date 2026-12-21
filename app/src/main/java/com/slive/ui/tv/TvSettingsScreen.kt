@@ -401,14 +401,14 @@ private fun PlaybackPage() {
 private fun DanmakuPage() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val textSp by SettingsStore.danmakuTextSp(context).collectAsState(initial = 16)
+    val textSp by SettingsStore.danmakuTextSpTv(context).collectAsState(initial = 28)
     val area by SettingsStore.danmakuArea(context).collectAsState(initial = 25)
 
     SettingPanel("弹幕大小") {
         OptionChips(
-            options = listOf(12 to "小", 16 to "标准", 20 to "大", 24 to "特大", 28 to "超大"),
+            options = listOf(18 to "小", 23 to "标准", 28 to "大", 33 to "特大", 38 to "超大"),
             selected = textSp,
-            onSelect = { scope.launch { SettingsStore.setDanmakuTextSp(context, it) } },
+            onSelect = { scope.launch { SettingsStore.setDanmakuTextSpTv(context, it) } },
         )
     }
     SettingPanel("弹幕屏占比") {

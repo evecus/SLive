@@ -150,6 +150,7 @@ fun PlayerScreen(
 
     // ---------- 弹幕设置（字号 / 屏占比） ----------
     val danmakuTextSp by SettingsStore.danmakuTextSp(context).collectAsState(initial = 16)
+    val danmakuTextSpTv by SettingsStore.danmakuTextSpTv(context).collectAsState(initial = 28)
     val danmakuArea by SettingsStore.danmakuArea(context).collectAsState(initial = 25)
 
     // 弹幕状态一次性提示：仅在状态到达终态（已连接/连接失败）时提示一次
@@ -384,12 +385,11 @@ fun PlayerScreen(
             }
         }
 
-        // 弹幕层
+        // 弹幕层：TV 与手机各自独立档位，TV 不再做 ×2 放大
         DanmakuOverlay(
             events = viewModel.danmakuEvents,
             enabled = danmakuEnabled,
-            // TV 观看距离远，字号整体放大 2 倍（小/标准/大…各档同比放大）
-            textSp = danmakuTextSp.toFloat() * (if (isTv) 2f else 1f),
+            textSp = (if (isTv) danmakuTextSpTv else danmakuTextSp).toFloat(),
             areaRatio = danmakuArea / 100f,
             modifier = Modifier.fillMaxSize()
         )
@@ -520,8 +520,8 @@ fun PlayerScreen(
                 },
                 danmakuEnabled = danmakuEnabled,
                 onToggleDanmaku = { viewModel.toggleDanmaku() },
-                danmakuTextSp = danmakuTextSp,
-                onSelectTextSp = { scope.launch { SettingsStore.setDanmakuTextSp(context, it) } },
+                danmakuTextSp = danmakuTextSpTv,
+                onSelectTextSp = { scope.launch { SettingsStore.setDanmakuTextSpTv(context, it) } },
                 danmakuArea = danmakuArea,
                 onSelectArea = { scope.launch { SettingsStore.setDanmakuArea(context, it) } },
                 isFollowed = isFollowed,

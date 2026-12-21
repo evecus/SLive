@@ -61,8 +61,8 @@ import com.slive.ui.tv.TvPaletteDark
 import com.slive.ui.tv.TvPill
 import com.slive.ui.tv.TvType
 
-/** 弹幕字号档位 (sp → 名称)，与设置页一致 */
-private val DANMAKU_SIZES = listOf(12 to "小", 16 to "标准", 20 to "大", 24 to "特大", 28 to "超大")
+/** TV 弹幕字号档位 (sp → 名称)，5 档，与 TV 设置页一致；手机端档位独立 */
+private val DANMAKU_SIZES = listOf(18 to "小", 23 to "标准", 28 to "大", 33 to "特大", 38 to "超大")
 
 /** 弹幕屏占比档位 (%)，与设置页一致 */
 private val DANMAKU_AREAS = listOf(10, 25, 50, 75, 100)
