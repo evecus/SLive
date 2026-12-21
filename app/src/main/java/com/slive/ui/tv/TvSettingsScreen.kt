@@ -406,7 +406,7 @@ private fun DanmakuPage() {
 
     SettingPanel("弹幕大小") {
         OptionChips(
-            options = listOf(24 to "小", 28 to "标准", 32 to "大", 38 to "特大", 40 to "超大"),
+            options = listOf(18 to "小", 23 to "标准", 28 to "大", 33 to "特大", 38 to "超大"),
             selected = textSp,
             onSelect = { scope.launch { SettingsStore.setDanmakuTextSpTv(context, it) } },
         )
