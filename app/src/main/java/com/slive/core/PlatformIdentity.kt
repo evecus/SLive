@@ -24,6 +24,9 @@ object PlatformIdentity {
     /** 快手网页端：与 simple_live_core 的 kuaishouUserAgent 保持一致 */
     const val KUAISHOU_UA =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    /** 快手弹幕评论 feed：移动端 Chrome UA（对齐 simple_live / pure_live 的 kuaishou_danmaku.dart） */
+    const val KUAISHOU_FEED_UA =
+        "Mozilla/5.0 (Linux; Android 16; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0 Mobile Safari/537.36"
     /**
      * 小红书移动端 UA：房间页 __INITIAL_STATE__ 只在移动端 UA 下注入
      * liveStream.roomData.roomInfo（沙箱实测：桌面 UA 返回 roomStatus=-1、roomInfo 全空）。

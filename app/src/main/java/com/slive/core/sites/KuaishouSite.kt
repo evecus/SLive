@@ -17,8 +17,6 @@ import com.slive.danmaku.KuaishouDanmaku
 import com.slive.danmaku.KuaishouDanmakuArgs
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.URLDecoder
-import java.util.Random
 
 /**
  * 快手直播。
@@ -116,23 +114,8 @@ class KuaishouSite : LiveSite {
         val liveStreamId = liveStream.optString("id", "")
         val realRoomId = author.optString("id", roomId).ifEmpty { roomId }
 
-        val websocketUrls = stringArray(liveroom.optJSONArray("websocketUrls")).toMutableList()
-        var token = liveroom.optString("token", "")
-        val wsInfo = first.optJSONObject("websocketInfo")
-        if (wsInfo != null) {
-            if (token.isEmpty()) token = wsInfo.optString("token", "")
-            if (websocketUrls.isEmpty()) {
-                websocketUrls.addAll(stringArray(wsInfo.optJSONArray("websocketUrls")))
-                if (websocketUrls.isEmpty()) {
-                    websocketUrls.addAll(stringArray(wsInfo.optJSONArray("webSocketAddresses")))
-                }
-            }
-        }
-        if (isLiving && liveStreamId.isNotEmpty() && (token.isEmpty() || websocketUrls.isEmpty())) {
-            val info = fetchWebsocketInfo(realRoomId, liveStreamId)
-            if (token.isEmpty() && info.first.isNotEmpty()) token = info.first
-            if (websocketUrls.isEmpty()) websocketUrls.addAll(info.second)
-        }
+        // 快手弹幕已改为移动端评论 feed 轮询：匿名可用，只需 liveStreamId，
+        // 不再需要桌面 WebSocket 的 token / websocketUrls（那些需浏览器签名，匿名拿不到）。
 
         var cover = liveStream.optString("poster", "")
         if (cover.isNotEmpty() && !isImage(cover)) cover = "$cover.jpg"
@@ -149,15 +132,8 @@ class KuaishouSite : LiveSite {
             url = "https://live.kuaishou.com/u/$realRoomId",
             introduction = author.optString("description", ""),
             danmakuArgs = KuaishouDanmakuArgs(
-                roomId = realRoomId,
                 liveStreamId = liveStreamId,
-                token = token,
-                websocketUrls = websocketUrls,
-                pageId = generatePageId(),
-                expTag = liveStream.optString("expTag", ""),
-                attach = first.optString("expTag", ""),
                 cookie = cookieHeader,
-                userAgent = userAgent,
             ),
             extra = liveStream.opt("playUrls"),
         )
@@ -188,32 +164,6 @@ class KuaishouSite : LiveSite {
     }
 
     private data class AuthorProfile(val name: String, val avatar: String)
-
-    /** 页面未下发弹幕凭证时的补充请求；匿名态通常返回 result=2（需登录） */
-    private suspend fun fetchWebsocketInfo(roomId: String, liveStreamId: String): Pair<String, List<String>> {
-        return try {
-            val headers = headersWithCookie() + mapOf(
-                "accept" to "application/json, text/plain, */*",
-                "referer" to "https://live.kuaishou.com/u/$roomId",
-                "Sec-Fetch-Dest" to "empty",
-                "Sec-Fetch-Mode" to "cors",
-            )
-            val kww = resolveServerKww(cookieHeader)
-            val json = Http.getJson(
-                "https://live.kuaishou.com/live_api/liveroom/websocketinfo?liveStreamId=$liveStreamId",
-                if (kww.isNotEmpty()) headers + ("Kww" to kww) else headers,
-            )
-            val data = json.optJSONObject("data") ?: return "" to emptyList()
-            val token = data.optString("token", "")
-            val urls = stringArray(data.optJSONArray("websocketUrls")).ifEmpty {
-                stringArray(data.optJSONArray("webSocketAddresses"))
-            }
-            android.util.Log.i("slive", "快手 websocketinfo: result=${data.optInt("result", -1)} token=${token.isNotEmpty()} urls=${urls.size}")
-            token to urls
-        } catch (e: Exception) {
-            "" to emptyList()
-        }
-    }
 
     // ---------------- 播放信息 ----------------
 
@@ -330,22 +280,6 @@ class KuaishouSite : LiveSite {
         return (if (text.contains("万")) value * 10000 else value).toLong()
     }
 
-    private fun stringArray(arr: JSONArray?): List<String> {
-        if (arr == null) return emptyList()
-        return (0 until arr.length()).mapNotNull { arr.optString(it, "").takeIf { v -> v.isNotEmpty() } }
-    }
-
-    private fun resolveServerKww(cookie: String): String {
-        for (part in cookie.split(";")) {
-            val item = part.trim()
-            if (!item.startsWith("kwfv1=")) continue
-            val value = item.removePrefix("kwfv1=").trim()
-            if (value.isEmpty()) continue
-            return runCatching { URLDecoder.decode(value, "UTF-8") }.getOrDefault(value) + "###ssrc"
-        }
-        return ""
-    }
-
     private fun saveCookie(setCookies: List<String>) {
         if (setCookies.isEmpty()) return
         val map = linkedMapOf<String, String>()
@@ -358,12 +292,6 @@ class KuaishouSite : LiveSite {
             if (kv.size == 2 && kv[0].isNotBlank()) map[kv[0].trim()] = kv[1].trim()
         }
         cookieHeader = map.entries.joinToString("; ") { "${it.key}=${it.value}" }
-    }
-
-    private fun generatePageId(): String {
-        val chars = "useandom-26T198340PX75pxJACKVERYMINDBUSHWOLF_GQZbfghjklqvwyzrict"
-        val random = Random()
-        return (0 until 16).map { chars[random.nextInt(chars.length)] }.joinToString("")
     }
 
     /**
