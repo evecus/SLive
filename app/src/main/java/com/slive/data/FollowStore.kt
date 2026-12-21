@@ -353,7 +353,7 @@ object SettingsStore {
         context.dataStore.edit { it[KEY_DANMAKU_TEXT_SP] = sp.toString() }
     }
 
-    /** TV 弹幕字号（sp），档位 18/23/28/33/38，默认 28 */
+    /** TV 弹幕字号（sp），档位 24/28/32/36/40，默认 28 */
     fun danmakuTextSpTv(context: Context): Flow<Int> =
         context.dataStore.data.map { it[KEY_DANMAKU_TEXT_SP_TV]?.toIntOrNull() ?: 28 }
 
