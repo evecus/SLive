@@ -34,9 +34,23 @@ class DouyinSite : LiveSite {
         const val DEFAULT_REFERER = "https://live.douyin.com"
         const val DEFAULT_AUTHORITY = "live.douyin.com"
 
-        /** 默认 ttwid（仅此字段即可拉流） */
+        /**
+         * 内置匿名 ttwid：仅作最后兜底（访问 live.douyin.com 失败时才用）。
+         * 这是公共固定值，被大量客户端共用，抖音按频率风控时最容易命中 444，
+         * 正常路径一律走 fetchFreshAnonTtwid() 动态抓取新鲜值（对齐 MyDouyin）。
+         */
         const val DEFAULT_COOKIE =
             "ttwid=1%7CB1qls3GdnZhUov9o2NxOMxxYS2ff6OSvEWbv0ytbES4%7C1680522049%7C280d802d6d478e3e78d0c807f7c487e7ffec0ae4e5fdd6a0fe74c3c6af149511"
+
+        /** 匿名 ttwid 缓存 TTL（对齐 MyDouyin liveTTWIDTTL = 30 分钟） */
+        private const val ANON_TTWID_TTL_MS = 30 * 60 * 1000L
+
+        /** 匿名请求携带的 __ac_nonce（对齐 MyDouyin liveACNonce，降低风控命中） */
+        private const val LIVE_AC_NONCE = "__ac_nonce=0123407cc00a9e438deb4"
+
+        /** App 分享页 reflow 接口的移动端 UA（无需登录/签名） */
+        private const val REFLOW_MOBILE_UA =
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
 
         @Volatile
         var appContext: Context? = null
@@ -47,6 +61,12 @@ class DouyinSite : LiveSite {
 
     /** key = webRid|baseCookieHash，value = cookie 到缓存时间 */
     private val webCookieCache = java.util.concurrent.ConcurrentHashMap<String, Pair<String, Long>>()
+
+    /** 动态抓取的匿名 ttwid 缓存（对齐 MyDouyin liveTTWID/liveTTWIDExp） */
+    @Volatile
+    private var cachedAnonTtwid: String = ""
+    @Volatile
+    private var cachedAnonTtwidAt: Long = 0L
 
     private fun context(): Context = appContext ?: throw CoreError("App 未初始化")
 
@@ -59,47 +79,90 @@ class DouyinSite : LiveSite {
         cookie.split(";").map { it.trim() }.firstOrNull { it.startsWith("ttwid=") }
             ?.takeIf { it.length > "ttwid=".length }
 
-    /** 默认匿名 ttwid（对齐 Flutter _defaultPlaybackCookie） */
-    private fun defaultPlaybackCookie(): String = extractTtwid(DEFAULT_COOKIE) ?: DEFAULT_COOKIE
+    /**
+     * 动态抓取新鲜的匿名 ttwid（对齐 MyDouyin fetchFreshLiveTTWID）。
+     * 先 HEAD 再 GET live.douyin.com/，从 Set-Cookie 取 ttwid；30 分钟缓存。
+     * forceRefresh=true 时忽略缓存（444/空响应后重试用）。
+     */
+    private suspend fun fetchFreshAnonTtwid(forceRefresh: Boolean = false): String {
+        val now = System.currentTimeMillis()
+        if (!forceRefresh && cachedAnonTtwid.isNotEmpty() && now - cachedAnonTtwidAt < ANON_TTWID_TTL_MS) {
+            return cachedAnonTtwid
+        }
+        for (useGet in listOf(false, true)) {
+            try {
+                val headers = if (useGet) {
+                    Http.getTextWithHeaders("https://live.douyin.com/", mapOf("user-agent" to DEFAULT_UA)).headers
+                } else {
+                    Http.head("https://live.douyin.com/", mapOf("user-agent" to DEFAULT_UA))
+                }
+                val fresh = headers.values("set-cookie")
+                    .map { it.split(";")[0].trim() }
+                    .firstOrNull { it.startsWith("ttwid=") && it.length > "ttwid=".length }
+                if (!fresh.isNullOrEmpty()) {
+                    cachedAnonTtwid = fresh
+                    cachedAnonTtwidAt = System.currentTimeMillis()
+                    android.util.Log.i("slive", "抖音匿名 ttwid 已刷新")
+                    return fresh
+                }
+            } catch (_: Exception) {
+                // HEAD 失败（含 444）继续尝试 GET
+            }
+        }
+        return cachedAnonTtwid.ifEmpty { extractTtwid(DEFAULT_COOKIE) ?: DEFAULT_COOKIE }
+    }
+
+    /** 默认匿名 Cookie：新鲜 ttwid + __ac_nonce（对齐 MyDouyin liveEnterCookie） */
+    private suspend fun defaultPlaybackCookie(forceRefresh: Boolean = false): String {
+        val ttwid = fetchFreshAnonTtwid(forceRefresh)
+        return if (ttwid.contains("__ac_nonce")) ttwid else "$ttwid; $LIVE_AC_NONCE"
+    }
 
     /** 用户自定义 Cookie 中的 ttwid，未配置返回空（对齐 Flutter _customPlaybackCookie） */
     private fun customPlaybackCookie(): String =
         AccountCookies.douyin.trim().let { extractTtwid(it) ?: "" }
 
-    /** 播放/弹幕/状态接口用：用户 ttwid 优先，否则默认（对齐 Flutter _playbackCookie） */
-    private fun playbackCookie(): String = customPlaybackCookie().ifEmpty { defaultPlaybackCookie() }
+    /** 播放/弹幕/状态接口用：用户 ttwid 优先，否则动态新鲜 ttwid */
+    private suspend fun playbackCookie(): String =
+        customPlaybackCookie().ifEmpty { defaultPlaybackCookie() }
 
     /** 搜索用：完整用户 Cookie 优先（对齐 Flutter _searchCookie） */
-    private fun searchCookie(): String = AccountCookies.douyin.trim().ifEmpty { defaultPlaybackCookie() }
+    private suspend fun searchCookie(): String = AccountCookies.douyin.trim().ifEmpty { defaultPlaybackCookie() }
 
     private fun hasCustomCookie(): Boolean = AccountCookies.douyin.trim().isNotEmpty()
 
     /**
-     * 对齐 Flutter _requestWithCustomCookieFallback：
-     * 配置了自定义 Cookie 时，请求失败或返回空数据 → 用匿名 ttwid 重试一次。
+     * 请求封装 + 风控重试（对齐 MyDouyin liveWebGet 的 get(false)/get(true)）：
+     * 首次用当前 cookie；一旦失败（444 / 空响应 / 无有效数据），强制刷新匿名 ttwid 再重试一次。
+     * 无论是否配置自定义 Cookie 都重试——动态 ttwid 同样可能被风控，换 ttwid 是通用解法。
      */
     private suspend fun <T> requestWithCustomCookieFallback(
         request: suspend (String) -> T,
         hasData: (T) -> Boolean,
     ): T {
-        val custom = customPlaybackCookie()
-        return try {
-            val result = request(playbackCookie())
-            if (custom.isEmpty() || hasData(result)) result
-            else request(defaultPlaybackCookie())
+        val firstResult = try {
+            request(playbackCookie())
         } catch (e: Exception) {
-            if (custom.isEmpty()) throw e
-            request(defaultPlaybackCookie())
+            null
+        }
+        if (firstResult != null && hasData(firstResult)) return firstResult
+
+        val refreshed = defaultPlaybackCookie(forceRefresh = true)
+        return try {
+            request(refreshed)
+        } catch (e: Exception) {
+            if (firstResult != null) firstResult else throw e
         }
     }
 
-    private fun requestHeaders(cookieValue: String? = playbackCookie()): Map<String, String> {
+    private suspend fun requestHeaders(cookieValue: String? = null): Map<String, String> {
+        val cookie = cookieValue ?: playbackCookie()
         val headers = mutableMapOf(
             "authority" to DEFAULT_AUTHORITY,
             "referer" to DEFAULT_REFERER,
             "user-agent" to DEFAULT_UA,
         )
-        if (!cookieValue.isNullOrEmpty()) headers["cookie"] = cookieValue
+        if (cookie.isNotEmpty()) headers["cookie"] = cookie
         return headers
     }
 
@@ -325,7 +388,9 @@ class DouyinSite : LiveSite {
         val roomId = roomData.optString("id_str", "")
         val roomStatus = roomData.optInt("status", 0) == 2
         val danmakuCookie = getDanmakuCookie(webRid)
-        val detail = buildDetailFromRoom(roomData, webRid, roomId)
+        val secUid = roomData.optJSONObject("owner")?.optString("sec_uid", "") ?: ""
+        var detail = buildDetailFromRoom(roomData, webRid, roomId)
+        detail = enrichStreamFromReflow(detail, roomId, secUid)
         return detail.copy(
             danmakuArgs = DouyinDanmakuArgs(
                 webRid = webRid,
@@ -348,7 +413,10 @@ class DouyinSite : LiveSite {
         val roomId = room.optString("id_str", "")
         val roomStatus = room.optInt("status", 0) == 2
         val danmakuCookie = getDanmakuCookie(webRid)
-        return buildDetailFromRoom(room, webRid, roomId).copy(
+        val secUid = room.optJSONObject("owner")?.optString("sec_uid", "") ?: ""
+        var detail = buildDetailFromRoom(room, webRid, roomId)
+        detail = enrichStreamFromReflow(detail, roomId, secUid)
+        return detail.copy(
             danmakuArgs = DouyinDanmakuArgs(
                 webRid = webRid,
                 roomId = roomId,
@@ -378,6 +446,51 @@ class DouyinSite : LiveSite {
             danmakuArgs = null,
             extra = room.optJSONObject("stream_url"),
         )
+    }
+
+    /**
+     * stream_url 是否含可用拉流地址。
+     * web/enter 在部分房间（连麦/PK、仅 App 播放）只给房间信息、stream_url 为空，
+     * 此时用数字 roomId 走 App 分享页 reflow 接口补流（对齐 MyDouyin liveRoomReflow）。
+     */
+    private fun hasPlayableStream(stream: JSONObject?): Boolean {
+        if (stream == null) return false
+        if ((stream.optJSONObject("flv_pull_url")?.length() ?: 0) > 0) return true
+        if ((stream.optJSONObject("hls_pull_url_map")?.length() ?: 0) > 0) return true
+        val core = stream.optJSONObject("live_core_sdk_data")?.optJSONObject("pull_data")
+            ?.optString("stream_data", "") ?: ""
+        return core.startsWith("{")
+    }
+
+    /** App 分享页 reflow 接口：无需登录/签名，带移动端 UA（对齐 MyDouyin liveReflowAddress） */
+    private suspend fun fetchReflowStream(roomId: String, secUid: String): JSONObject? {
+        if (roomId.isEmpty()) return null
+        val q = StringBuilder("type_id=0&live_id=1&version_code=99.99.99&app_id=1128&room_id=$roomId")
+        if (secUid.isNotEmpty()) q.append("&sec_user_id=").append(secUid)
+        return try {
+            val result = Http.getJson(
+                "https://webcast.amemv.com/webcast/room/reflow/info/?$q",
+                mapOf("user-agent" to REFLOW_MOBILE_UA)
+            )
+            if (result.optInt("status_code", -1) != 0) return null
+            result.optJSONObject("data")?.optJSONObject("room")?.optJSONObject("stream_url")
+        } catch (e: Exception) {
+            android.util.Log.w("slive", "抖音 reflow 补流失败：${e.message}")
+            null
+        }
+    }
+
+    /** 若详情无可用流，用 reflow 补 stream_url；返回补流后的详情 */
+    private suspend fun enrichStreamFromReflow(detail: LiveRoomDetail, roomId: String, secUid: String): LiveRoomDetail {
+        if (detail.status && !hasPlayableStream(detail.extra as? JSONObject) && roomId.isNotEmpty()) {
+            fetchReflowStream(roomId, secUid)?.let { stream ->
+                if (hasPlayableStream(stream)) {
+                    android.util.Log.i("slive", "抖音 enter 无流，已用 reflow 补齐 $roomId")
+                    return detail.copy(extra = stream)
+                }
+            }
+        }
+        return detail
     }
 
     /** webcast/room/web/enter 接口（带自定义 Cookie 失败回退，对齐 Flutter _getRoomDataByApi） */
