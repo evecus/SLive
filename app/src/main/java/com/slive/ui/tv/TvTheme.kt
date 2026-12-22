@@ -23,7 +23,10 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.darkColorScheme
 import androidx.tv.material3.lightColorScheme
+import com.slive.ui.theme.AccentColor
+import com.slive.ui.theme.LocalAccentColor
 import com.slive.ui.theme.LocalSliveDarkTheme
+import com.slive.ui.theme.tint
 
 /**
  * TV 端设计令牌（一套深色、一套浅色，随 App 主题切换）。
@@ -99,17 +102,31 @@ private val TvPaletteLight = TvPalette(
     Glow = Color(0x6600838F),
 )
 
+/** 按主题色换色；直播绿、警示色、中性底色保持不变。 */
+fun TvPalette.withAccent(accent: AccentColor): TvPalette {
+    if (accent == AccentColor.CYAN) return this
+    fun t(c: Color) = accent.tint(c)
+    return copy(
+        Bg = t(Bg),
+        BgTop = t(BgTop),
+        SurfaceHigh = t(SurfaceHigh),
+        Accent = t(Accent),
+        AccentContainer = t(AccentContainer),
+        FocusContainer = t(FocusContainer),
+        FocusBorder = t(FocusBorder),
+        Glow = t(Glow),
+    )
+}
+
 /** 当前 TV 配色令牌，随 App 主题（[LocalSliveDarkTheme]）切换。 */
 val LocalTvColors = compositionLocalOf { TvPaletteDark }
 
-/** 静态深色别名：仅供需要"恒深色"的 TV 组件（如叠在视频上的播放控制）引用。 */
+/** 静态深色别名（不含随主题色变化的项，那些请读 [LocalTvColors]）：仅供需要"恒深色"的 TV 组件（如叠在视频上的播放控制）引用。 */
 object TvColors {
     val Bg = TvPaletteDark.Bg
     val BgTop = TvPaletteDark.BgTop
     val Surface = TvPaletteDark.Surface
     val SurfaceHigh = TvPaletteDark.SurfaceHigh
-    val Accent = TvPaletteDark.Accent
-    val AccentContainer = TvPaletteDark.AccentContainer
     val Live = TvPaletteDark.Live
     val Pink = TvPaletteDark.Pink
     val Warning = TvPaletteDark.Warning
@@ -119,7 +136,6 @@ object TvColors {
     val Outline = TvPaletteDark.Outline
     val Scrim = TvPaletteDark.Scrim
     val OnFocus = TvPaletteDark.OnFocus
-    val Glow = TvPaletteDark.Glow
 }
 
 /** TV 文字层级（sp 已按 1080p 电视的观看距离放大） */
@@ -144,7 +160,10 @@ fun TvTheme(content: @Composable () -> Unit) {
     val base = LocalDensity.current
     val scaled = remember(base) { Density(base.density * TV_UI_SCALE, base.fontScale) }
     val dark = LocalSliveDarkTheme.current
-    val palette = if (dark) TvPaletteDark else TvPaletteLight
+    val accent = LocalAccentColor.current
+    val palette = remember(dark, accent) {
+        (if (dark) TvPaletteDark else TvPaletteLight).withAccent(accent)
+    }
     val scheme = if (dark) {
         darkColorScheme(
             primary = palette.Accent,

@@ -58,6 +58,9 @@ import com.slive.ui.tv.TvChip
 import com.slive.ui.tv.LocalTvColors
 import com.slive.ui.tv.TvColors
 import com.slive.ui.tv.TvPaletteDark
+import com.slive.ui.tv.withAccent
+import com.slive.ui.theme.LocalAccentColor
+import com.slive.ui.theme.tint
 import com.slive.ui.tv.TvPill
 import com.slive.ui.tv.TvType
 
@@ -162,7 +165,9 @@ fun TvPlayerControls(
 
     // 控制层叠在视频上，背景恒为深色面板：内部按钮/胶囊必须固定使用深色调色板，
     // 否则浅色主题下文字(深色)压在深色面板上看不清。
-    CompositionLocalProvider(LocalTvColors provides TvPaletteDark) {
+    val accent = LocalAccentColor.current
+    val darkPalette = remember(accent) { TvPaletteDark.withAccent(accent) }
+    CompositionLocalProvider(LocalTvColors provides darkPalette) {
     Box(modifier = modifier) {
         // ---------- 顶部：标题信息 ----------
         Column(
@@ -191,8 +196,8 @@ fun TvPlayerControls(
                 if (online != null) {
                     TvPill(
                         "在线 $online",
-                        background = TvColors.Accent.copy(alpha = 0.22f),
-                        color = Color(0xFF7FE3EA),
+                        background = LocalTvColors.current.Accent.copy(alpha = 0.22f),
+                        color = accent.tint(Color(0xFF7FE3EA)),
                         dot = TvColors.Live,
                     )
                 }

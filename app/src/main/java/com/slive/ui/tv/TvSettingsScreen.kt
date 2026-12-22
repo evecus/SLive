@@ -67,6 +67,8 @@ import androidx.tv.material3.Text
 import com.slive.data.FollowStore
 import com.slive.data.SettingsStore
 import com.slive.ui.DisplayMode
+import com.slive.ui.theme.AccentColor
+import com.slive.ui.theme.tint
 import com.slive.ui.follow.FollowViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -283,6 +285,8 @@ private fun DisplayPage() {
     val displayModeName by SettingsStore.displayMode(context).collectAsState(initial = "AUTO")
     val themeMode by com.slive.ui.theme.ThemePrefs.mode(context)
         .collectAsState(initial = com.slive.ui.theme.ThemePrefs.MODE_SYSTEM)
+    val accentName by SettingsStore.accentColor(context)
+        .collectAsState(initial = AccentColor.CYAN.name)
     val platformOrder by SettingsStore.platformOrder(context)
         .collectAsState(initial = SettingsStore.defaultPlatformOrder())
 
@@ -311,6 +315,22 @@ private fun DisplayPage() {
             selected = themeMode,
             onSelect = { scope.launch { com.slive.ui.theme.ThemePrefs.setMode(context, it) } },
         )
+    }
+
+    SettingPanel("主题色") {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            AccentColor.entries.forEach { accent ->
+                TvChip(
+                    label = accent.label,
+                    selected = accentName == accent.name,
+                    onClick = { scope.launch { SettingsStore.setAccentColor(context, accent.name) } },
+                    dotColor = accent.tint(Color(0xFF00BCD4)),
+                )
+            }
+        }
     }
 
     SettingPanel("直播平台排序") {

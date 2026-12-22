@@ -16,10 +16,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -59,6 +61,8 @@ import com.slive.ui.PhonePlayOrientation
 import com.slive.ui.follow.FollowViewModel
 import com.slive.ui.components.SliveCard
 import com.slive.ui.focusClickable
+import com.slive.ui.theme.AccentColor
+import com.slive.ui.theme.tint
 import com.slive.ui.tvFocusHighlight
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -86,6 +90,8 @@ fun SettingsScreen(
     val displayModeName by SettingsStore.displayMode(context).collectAsState(initial = "AUTO")
     val themeMode by com.slive.ui.theme.ThemePrefs.mode(context)
         .collectAsState(initial = com.slive.ui.theme.ThemePrefs.MODE_SYSTEM)
+    val accentName by SettingsStore.accentColor(context)
+        .collectAsState(initial = AccentColor.CYAN.name)
     val phoneOrientationName by SettingsStore.phoneOrientation(context)
         .collectAsState(initial = PhonePlayOrientation.AUTO.name)
     val decodeMode by SettingsStore.decodeMode(context).collectAsState(initial = SettingsStore.DECODE_HW)
@@ -220,6 +226,40 @@ fun SettingsScreen(
                                     }
                                 },
                                 label = { Text(label, style = chipStyle) },
+                                modifier = Modifier.tvFocusHighlight(isTv, cornerRadius = 8.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // ---------- 主题色 ----------
+            SliveCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("主题色", style = titleStyle)
+                    Spacer(Modifier.height(8.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        AccentColor.entries.forEach { accent ->
+                            FilterChip(
+                                selected = accentName == accent.name,
+                                onClick = {
+                                    scope.launch { SettingsStore.setAccentColor(context, accent.name) }
+                                },
+                                label = { Text(accent.label, style = chipStyle) },
+                                leadingIcon = {
+                                    Box(
+                                        Modifier
+                                            .size(14.dp)
+                                            .background(accent.tint(Color(0xFF00ACC1)), CircleShape)
+                                    )
+                                },
                                 modifier = Modifier.tvFocusHighlight(isTv, cornerRadius = 8.dp)
                             )
                         }

@@ -191,6 +191,7 @@ object SettingsStore {
     private val KEY_DOUYU_DID = stringPreferencesKey("douyu_did")
     private val KEY_DISPLAY_MODE = stringPreferencesKey("display_mode")
     private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
+    private val KEY_ACCENT_COLOR = stringPreferencesKey("accent_color")
     private val KEY_PHONE_ORIENTATION = stringPreferencesKey("phone_play_orientation")
     private val KEY_HW_DECODE = stringPreferencesKey("hw_decode")
     private val KEY_DEFAULT_QUALITY = stringPreferencesKey("default_quality")
@@ -291,6 +292,14 @@ object SettingsStore {
 
     suspend fun setThemeMode(context: Context, mode: String) {
         context.dataStore.edit { it[KEY_THEME_MODE] = mode }
+    }
+
+    /** 主题色，取值为 [com.slive.ui.theme.AccentColor] 的名称。 */
+    fun accentColor(context: Context): Flow<String> =
+        context.dataStore.data.map { it[KEY_ACCENT_COLOR] ?: "CYAN" }
+
+    suspend fun setAccentColor(context: Context, name: String) {
+        context.dataStore.edit { it[KEY_ACCENT_COLOR] = name }
     }
 
     /** 手机播放比例：LANDSCAPE（横屏）/ PORTRAIT（竖屏）/ AUTO（按视频方向） */

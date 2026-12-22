@@ -209,6 +209,7 @@ fun TvChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    dotColor: Color? = null,
 ) {
     TvButton(
         onClick = onClick,
@@ -219,6 +220,7 @@ fun TvChip(
         focusedScale = 1.08f,
     ) {
         if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
+        if (dotColor != null) Box(Modifier.size(18.dp).background(dotColor, CircleShape))
         Text(label, style = TvType.Label, maxLines = 1)
     }
 }

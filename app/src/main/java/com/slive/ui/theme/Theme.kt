@@ -3,6 +3,7 @@ package com.slive.ui.theme
 import android.content.Context
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -21,6 +22,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -46,8 +48,40 @@ object ThemePrefs {
 /** 当前是否深色主题：页面里需要"亮底深字 / 黑底白字"二选一时读它（含 TV 端）。 */
 val LocalSliveDarkTheme = compositionLocalOf { true }
 
-val Primary = Color(0xFF00BCD4)     // 青色（品牌色）
-val PrimaryDark = Color(0xFF00ACC1)
+/** 当前主题色（设置页可选），TV 端与播放控制层据此换色。 */
+val LocalAccentColor = compositionLocalOf { AccentColor.CYAN }
+
+/** 把青色系色值换算为当前主题色。 */
+fun AccentColor.tint(color: Color): Color = Color(tintArgb(color.toArgb()))
+
+/** 只替换带主题色倾向的角色；error、tertiary 与中性灰保持不变。 */
+private fun ColorScheme.withAccent(accent: AccentColor): ColorScheme {
+    if (accent == AccentColor.CYAN) return this
+    fun t(c: Color) = accent.tint(c)
+    return copy(
+        primary = t(primary),
+        onPrimary = t(onPrimary),
+        primaryContainer = t(primaryContainer),
+        onPrimaryContainer = t(onPrimaryContainer),
+        inversePrimary = t(inversePrimary),
+        surfaceTint = t(surfaceTint),
+        secondary = t(secondary),
+        onSecondary = t(onSecondary),
+        secondaryContainer = t(secondaryContainer),
+        onSecondaryContainer = t(onSecondaryContainer),
+        background = t(background),
+        onBackground = t(onBackground),
+        surface = t(surface),
+        onSurface = t(onSurface),
+        surfaceVariant = t(surfaceVariant),
+        surfaceContainerLowest = t(surfaceContainerLowest),
+        surfaceContainerLow = t(surfaceContainerLow),
+        surfaceContainer = t(surfaceContainer),
+        surfaceContainerHigh = t(surfaceContainerHigh),
+        surfaceContainerHighest = t(surfaceContainerHighest),
+        outlineVariant = t(outlineVariant),
+    )
+}
 
 /** 直播中 / 状态色（手机、平板界面共用） */
 val LiveGreen = Color(0xFF2ECC71)
@@ -172,6 +206,9 @@ fun SliveTheme(
 ) {
     val context = LocalContext.current
     val mode by ThemePrefs.mode(context).collectAsState(initial = ThemePrefs.MODE_SYSTEM)
+    val accentName by com.slive.data.SettingsStore.accentColor(context)
+        .collectAsState(initial = AccentColor.CYAN.name)
+    val accent = AccentColor.fromName(accentName)
     val systemDark = isSystemInDarkTheme()
     val resolvedDark = when {
         darkTheme != null -> darkTheme
@@ -181,9 +218,15 @@ fun SliveTheme(
         else -> systemDark
     }
     ThemeSystemBarsEffect(resolvedDark)
-    CompositionLocalProvider(LocalSliveDarkTheme provides resolvedDark) {
+    val colorScheme = remember(resolvedDark, accent) {
+        (if (resolvedDark) DarkColors else LightColors).withAccent(accent)
+    }
+    CompositionLocalProvider(
+        LocalSliveDarkTheme provides resolvedDark,
+        LocalAccentColor provides accent,
+    ) {
         MaterialTheme(
-            colorScheme = if (resolvedDark) DarkColors else LightColors,
+            colorScheme = colorScheme,
             shapes = SliveShapes,
             typography = SliveTypography,
         ) {
