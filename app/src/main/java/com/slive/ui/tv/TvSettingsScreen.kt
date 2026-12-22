@@ -285,6 +285,8 @@ private fun DisplayPage() {
     val displayModeName by SettingsStore.displayMode(context).collectAsState(initial = "AUTO")
     val themeMode by com.slive.ui.theme.ThemePrefs.mode(context)
         .collectAsState(initial = com.slive.ui.theme.ThemePrefs.MODE_SYSTEM)
+    val disabledPlatforms by SettingsStore.disabledPlatforms(context)
+        .collectAsState(initial = emptySet())
     val accentName by SettingsStore.accentColor(context)
         .collectAsState(initial = AccentColor.CYAN.name)
     val platformOrder by SettingsStore.platformOrder(context)
@@ -337,6 +339,7 @@ private fun DisplayPage() {
         val ordered = SettingsStore.sitesInOrder(platformOrder)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ordered.forEachIndexed { index, site ->
+                val enabled = site.id !in disabledPlatforms
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -353,9 +356,18 @@ private fun DisplayPage() {
                     Text(
                         site.name.removeSuffix("直播"),
                         style = TvType.Heading,
-                        color = LocalTvColors.current.TextPrimary,
+                        color = if (enabled) LocalTvColors.current.TextPrimary
+                        else LocalTvColors.current.TextSecondary,
                         modifier = Modifier.weight(1f),
                     )
+                    TvChip(
+                        label = if (enabled) "已启用" else "已停用",
+                        selected = enabled,
+                        onClick = {
+                            scope.launch { SettingsStore.setPlatformEnabled(context, site.id, !enabled) }
+                        },
+                    )
+                    Spacer(Modifier.width(16.dp))
                     TvIconButton(
                         icon = Icons.Filled.KeyboardArrowUp,
                         contentDescription = "上移",
@@ -382,6 +394,12 @@ private fun DisplayPage() {
                 }
             }
         }
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "停用的平台不在关注、搜索、分类页显示标签；至少保留一个平台",
+            style = TvType.Body,
+            color = LocalTvColors.current.TextSecondary,
+        )
         Spacer(Modifier.height(16.dp))
         TvTextButton(
             label = "恢复默认顺序",

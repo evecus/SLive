@@ -107,7 +107,11 @@ fun TvFollowScreen(
     val gridFocus = remember(filter) { TvGridFocus() }
     val platformOrder by remember(context) { SettingsStore.platformOrder(context) }
         .collectAsState(initial = SettingsStore.defaultPlatformOrder())
-    val tabs = remember(follows, platformOrder) { buildPlatformTabs(follows, platformOrder) }
+    val disabledPlatforms by remember(context) { SettingsStore.disabledPlatforms(context) }
+        .collectAsState(initial = emptySet())
+    val tabs = remember(follows, platformOrder, disabledPlatforms) {
+        buildPlatformTabs(follows, platformOrder, disabledPlatforms)
+    }
     LaunchedEffect(tabs) {
         if (filter != null && tabs.none { it.platformId == filter }) filter = null
     }

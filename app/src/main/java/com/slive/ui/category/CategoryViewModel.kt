@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -79,16 +78,15 @@ class CategoryViewModel(private val context: Context) : ViewModel() {
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     /**
-     * 平台 Tab 列表：直接由设置页「直播平台排序」派生，单一数据源。
+     * 平台 Tab 列表：启用中的平台，直接由设置页「直播平台排序」派生，单一数据源。
      * 不再用 init 里两段 launch 各自读一次再写 _sites，避免初始化与 Flow 收集之间的
      * 竞态导致分类页停留在默认顺序；设置页改动排序后这里会立即同步。
      */
-    val sites: StateFlow<List<LiveSite>> = SettingsStore.platformOrder(context)
-        .map { SettingsStore.sitesInOrder(it) }
+    val sites: StateFlow<List<LiveSite>> = SettingsStore.enabledSites(context)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.Eagerly,
-            initialValue = SettingsStore.sitesInOrder(SettingsStore.defaultPlatformOrder()),
+            initialValue = emptyList(),
         )
 
     init {
