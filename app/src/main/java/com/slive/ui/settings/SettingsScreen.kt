@@ -606,7 +606,7 @@ fun SettingsScreen(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "SLive 1.1.4\n" +
-                            "Jetpack Compose 多端直播客户端（手机 / 平板 / 电视），支持哔哩哔哩 / 斗鱼 / 虎牙 / 抖音 / 快手 / 小红书直播观看与弹幕。\n\n" +
+                            "Jetpack Compose 多端直播客户端（手机 / 平板 / 电视），支持哔哩哔哩 / 斗鱼 / 虎牙 / 抖音 / 快手 / 小红书 / Twitch 直播观看与弹幕。\n\n" +
                             "核心接口逻辑参考开源项目 dart_simple_live，仅供学习交流使用。",
                         style = bodyStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

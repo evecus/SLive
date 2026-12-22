@@ -62,6 +62,9 @@ abstract class BaseDanmaku : DanmakuClient {
 
     protected fun send(bytes: ByteArray): Boolean = ws?.send(okio.ByteString.of(*bytes)) ?: false
 
+    /** 发送文本帧（IRC 类协议要求文本帧） */
+    protected fun sendText(text: String): Boolean = ws?.send(text) ?: false
+
     override fun start(args: Any?, onMessage: (DanmakuMessage) -> Unit, onClose: (String) -> Unit) {
         this.onMessage = onMessage
         this.onClose = onClose

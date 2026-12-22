@@ -42,6 +42,7 @@ object SiteManager {
         com.slive.core.sites.DouyinSite(),
         com.slive.core.sites.KuaishouSite(),
         com.slive.core.sites.XiaohongshuSite(),
+        com.slive.core.sites.TwitchSite(),
     )
 
     fun byId(id: String): LiveSite? = sites.firstOrNull { it.id == id }
@@ -61,6 +62,8 @@ object SiteManager {
     private val ROOM_ID = Regex("^[A-Za-z0-9._-]+$")
     private val NUMERIC_ROOM_ID = Regex("^\\d+$")
     private val KUAISHOU_ROOM_ID = Regex("^[A-Za-z0-9_-]+$")
+    private val TWITCH_LOGIN = Regex("^[a-z0-9_]{2,25}$")
+    private val TWITCH_RESERVED = setOf("directory", "videos", "settings", "downloads", "search")
 
     /**
      * 从分享文本/链接解析出平台与房间号。
@@ -75,6 +78,7 @@ object SiteManager {
      *    （含 v.kuaishou.com 短链跳转）
      *  - www.xiaohongshu.com/livestream/{roomId}（含 xhslink.com 短链跳转，落点可能
      *    为 /livestream/{dynpath…}/{roomId} 两段形式）
+     *  - (www|m).twitch.tv/{频道名}
      */
     suspend fun parseUrl(text: String): Pair<LiveSite, String>? {
         var url = Regex("https?://[\\w./?%&=#:\\-]+").find(text)?.value
@@ -145,6 +149,12 @@ object SiteManager {
                 ?: segments.getOrNull(reflowIndex + 1)?.takeIf { reflowIndex >= 0 }
             return room("douyin", roomId, true, NUMERIC_ROOM_ID)
         }
+        // Twitch：twitch.tv/{频道名}
+        if (host == "twitch.tv" || host == "www.twitch.tv" || host == "m.twitch.tv") {
+            val login = segments.singleOrNull()?.lowercase()
+            val valid = login != null && login !in TWITCH_RESERVED
+            return room("twitch", login, valid, TWITCH_LOGIN)
+        }
         // 小红书：/livestream/{roomId}；App 分享短链展开后为 /livestream/{dynpath…}/{roomId}
         if (host == "xiaohongshu.com" || host.endsWith(".xiaohongshu.com")) {
             if (segments.firstOrNull() == "livestream") {
@@ -171,6 +181,10 @@ object SiteManager {
 
     /** 纯数字/含平台名的文本，如 "bilibili 12345" */
     private fun textPure(text: String): Pair<LiveSite, String>? {
+        // 不带 http 前缀的 Twitch 链接（频道名不是纯数字，需单独处理）
+        Regex("twitch\\.tv/[A-Za-z0-9_]+", RegexOption.IGNORE_CASE).find(text)?.let {
+            return matchRoom("https://www.${it.value}")
+        }
         for (site in sites) {
             if (text.contains(site.id, ignoreCase = true) ||
                 text.contains(site.name.removeSuffix("直播"))
