@@ -37,7 +37,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -91,8 +90,6 @@ fun SettingsScreen(
     val displayModeName by SettingsStore.displayMode(context).collectAsState(initial = "AUTO")
     val themeMode by com.slive.ui.theme.ThemePrefs.mode(context)
         .collectAsState(initial = com.slive.ui.theme.ThemePrefs.MODE_SYSTEM)
-    val disabledPlatforms by SettingsStore.disabledPlatforms(context)
-        .collectAsState(initial = emptySet())
     val accentName by SettingsStore.accentColor(context)
         .collectAsState(initial = AccentColor.CYAN.name)
     val phoneOrientationName by SettingsStore.phoneOrientation(context)
@@ -278,18 +275,9 @@ fun SettingsScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("直播平台排序", style = titleStyle)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "关闭开关即停用，关注、搜索、分类页不再显示该平台标签",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                     Spacer(Modifier.height(8.dp))
                     val orderedSites = SettingsStore.sitesInOrder(platformOrder)
                     orderedSites.forEachIndexed { index, site ->
-                        val enabled = site.id !in disabledPlatforms
-                        // 最后一个启用的平台不允许停用
-                        val canToggle = !enabled || orderedSites.count { it.id !in disabledPlatforms } > 1
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
@@ -303,19 +291,7 @@ fun SettingsScreen(
                             Text(
                                 site.name.removeSuffix("直播"),
                                 style = if (isTv) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
-                                color = if (enabled) MaterialTheme.colorScheme.onSurface
-                                else MaterialTheme.colorScheme.outline,
                                 modifier = Modifier.weight(1f)
-                            )
-                            Switch(
-                                checked = enabled,
-                                enabled = canToggle,
-                                onCheckedChange = {
-                                    scope.launch { SettingsStore.setPlatformEnabled(context, site.id, it) }
-                                },
-                                modifier = Modifier
-                                    .padding(end = 8.dp)
-                                    .tvFocusHighlight(isTv, cornerRadius = 20.dp)
                             )
                             IconButton(
                                 enabled = index > 0,

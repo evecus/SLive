@@ -12,6 +12,7 @@ import com.slive.data.SettingsStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -42,22 +43,22 @@ class SearchViewModel(private val context: Context) : ViewModel() {
 
     private val loadMutex = Mutex()
 
-    /** 平台 Tab 列表：启用中的平台，按设置页「直播平台排序」排列（与关注页一致） */
-    private val _sites = MutableStateFlow<List<LiveSite>>(emptyList())
+    /** 平台 Tab 列表：按设置页「直播平台排序」排列（与关注页一致） */
+    private val _sites = MutableStateFlow(SettingsStore.sitesInOrder(SettingsStore.defaultPlatformOrder()))
     val sites: StateFlow<List<LiveSite>> = _sites.asStateFlow()
 
     init {
         viewModelScope.launch {
-            var initial = true
-            SettingsStore.enabledSites(context).collect { list ->
-                _sites.value = list
-                val s = _state.value
-                // 初次进入默认选第一个平台；当前平台被停用时也切到第一个
-                if (list.isNotEmpty() && ((initial && !s.searched) || list.none { it.id == s.siteId })) {
-                    setSite(list.first().id)
-                }
-                initial = false
+            // 初次进入：默认选中排序后的第一个平台（用户尚未操作时）
+            val first = SettingsStore.sitesInOrder(SettingsStore.platformOrder(context).first())
+            _sites.value = first
+            val s = _state.value
+            if (!s.searched && first.isNotEmpty()) {
+                _state.value = s.copy(siteId = first.first().id)
             }
+        }
+        viewModelScope.launch {
+            SettingsStore.platformOrder(context).collect { _sites.value = SettingsStore.sitesInOrder(it) }
         }
     }
 

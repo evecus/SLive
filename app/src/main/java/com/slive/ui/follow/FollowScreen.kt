@@ -87,14 +87,9 @@ internal fun platformLabel(platformId: String): String =
 /**
  * 「全部」+ 当前关注里实际存在的平台。
  * 平台次序取设置页的「直播平台排序」（与搜索页一致），未知平台排在最后。
- * 停用的平台不出标签，其关注仍在「全部」里。
  */
-internal fun buildPlatformTabs(
-    follows: List<FollowItem>,
-    platformOrder: List<String>,
-    disabled: Set<String>,
-): List<PlatformTab> {
-    val present = follows.map { it.platform }.toSet() - disabled
+internal fun buildPlatformTabs(follows: List<FollowItem>, platformOrder: List<String>): List<PlatformTab> {
+    val present = follows.map { it.platform }.toSet()
     val ordered = platformOrder.filter { it in present } +
         present.filter { it !in platformOrder }.sorted()
     return listOf(PlatformTab(null, "全部")) + ordered.map { PlatformTab(it, platformLabel(it)) }
@@ -160,11 +155,7 @@ fun FollowScreen(
     val context = LocalContext.current
     val platformOrder by remember(context) { SettingsStore.platformOrder(context) }
         .collectAsState(initial = SettingsStore.defaultPlatformOrder())
-    val disabledPlatforms by remember(context) { SettingsStore.disabledPlatforms(context) }
-        .collectAsState(initial = emptySet())
-    val tabs = remember(follows, platformOrder, disabledPlatforms) {
-        buildPlatformTabs(follows, platformOrder, disabledPlatforms)
-    }
+    val tabs = remember(follows, platformOrder) { buildPlatformTabs(follows, platformOrder) }
     // 选中的平台已没有关注（如删除了最后一个）时回到「全部」
     LaunchedEffect(tabs) {
         if (filter != null && tabs.none { it.platformId == filter }) filter = null

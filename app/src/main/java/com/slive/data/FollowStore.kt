@@ -202,7 +202,6 @@ object SettingsStore {
     private val KEY_DANMAKU_TEXT_SP_TV = stringPreferencesKey("danmaku_text_sp_tv")
     private val KEY_DANMAKU_AREA = stringPreferencesKey("danmaku_area_percent")
     private val KEY_PLATFORM_ORDER = stringPreferencesKey("platform_order")
-    private val KEY_PLATFORM_DISABLED = stringPreferencesKey("platform_disabled")
     private val KEY_COOKIE_DOUYIN = stringPreferencesKey("cookie_douyin")
     private val KEY_COOKIE_KUAISHOU = stringPreferencesKey("cookie_kuaishou")
 
@@ -242,30 +241,6 @@ object SettingsStore {
     /** 按给定顺序排列的平台列表 */
     fun sitesInOrder(order: List<String>): List<LiveSite> =
         normalizePlatformOrder(order).mapNotNull { SiteManager.byId(it) }
-
-    /** 已停用的平台 id：关注页 / 搜索页 / 分类页不显示其标签 */
-    fun disabledPlatforms(context: Context): Flow<Set<String>> =
-        context.dataStore.data.map { parseIds(it[KEY_PLATFORM_DISABLED]) }
-
-    /** 启用 / 停用平台；至少保留一个启用的平台 */
-    suspend fun setPlatformEnabled(context: Context, id: String, enabled: Boolean) {
-        context.dataStore.edit { prefs ->
-            val disabled = parseIds(prefs[KEY_PLATFORM_DISABLED]).toMutableSet()
-            if (enabled) disabled.remove(id) else disabled.add(id)
-            if (defaultPlatformOrder().all { it in disabled }) return@edit
-            prefs[KEY_PLATFORM_DISABLED] = disabled.joinToString(",")
-        }
-    }
-
-    /** 启用中的平台列表（按设置的顺序） */
-    fun enabledSites(context: Context): Flow<List<LiveSite>> =
-        context.dataStore.data.map { prefs ->
-            val disabled = parseIds(prefs[KEY_PLATFORM_DISABLED])
-            sitesInOrder(parseIds(prefs[KEY_PLATFORM_ORDER]).toList()).filter { it.id !in disabled }
-        }
-
-    private fun parseIds(value: String?): Set<String> =
-        value.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
 
     // ---------------- 账号登录 Cookie（抖音/快手搜索需要登录态） ----------------
 
