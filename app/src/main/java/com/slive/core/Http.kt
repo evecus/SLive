@@ -17,10 +17,22 @@ object Http {
         .writeTimeout(20, TimeUnit.SECONDS)
         .followRedirects(true)
         .followSslRedirects(true)
-        // 强制 HTTP/1.1：与 Flutter dart:io / DouyinLiveRecorder(python-requests) 指纹一致，
-        // 抖音 WAF 对 h2 指纹更敏感（真机观察 enter 接口 444）
+        // 默认 HTTP/1.1；抖音域名走下面的 douyinClient
         .protocols(listOf(okhttp3.Protocol.HTTP_1_1))
         .build()
+
+    /** 抖音单独走 HTTP/2（与 MyDouyin 的 Go 客户端一致）；其它平台保持 HTTP/1.1 */
+    private val douyinClient: OkHttpClient = client.newBuilder()
+        .protocols(listOf(okhttp3.Protocol.HTTP_2, okhttp3.Protocol.HTTP_1_1))
+        .build()
+
+    private fun clientFor(request: Request): OkHttpClient {
+        val host = request.url.host
+        val douyin = listOf("douyin.com", "amemv.com").any { host == it || host.endsWith(".$it") }
+        return if (douyin) douyinClient else client
+    }
+
+    private fun call(request: Request) = clientFor(request).newCall(request)
 
     class HttpException(val code: Int, message: String) : Exception(message)
 
@@ -32,7 +44,7 @@ object Http {
 
     suspend fun getText(url: String, headers: Map<String, String> = emptyMap()): String =
         withContext(Dispatchers.IO) {
-            client.newCall(build(url, headers).build()).execute().use { resp ->
+            call(build(url, headers).build()).execute().use { resp ->
                 if (!resp.isSuccessful) throw HttpException(resp.code, "HTTP ${resp.code}")
                 resp.body?.string() ?: ""
             }
@@ -45,7 +57,7 @@ object Http {
         url: String,
         headers: Map<String, String> = emptyMap()
     ): TextResponse = withContext(Dispatchers.IO) {
-        client.newCall(build(url, headers).build()).execute().use { resp ->
+        call(build(url, headers).build()).execute().use { resp ->
             val body = resp.body?.string() ?: ""
             TextResponse(body, resp.headers, resp.code)
         }
@@ -53,7 +65,7 @@ object Http {
 
     suspend fun getJson(url: String, headers: Map<String, String> = emptyMap()): JSONObject =
         withContext(Dispatchers.IO) {
-            client.newCall(build(url, headers).build()).execute().use { resp ->
+            call(build(url, headers).build()).execute().use { resp ->
                 if (!resp.isSuccessful) throw HttpException(resp.code, "HTTP ${resp.code}")
                 val text = resp.body?.string().orEmpty()
                 // 200 + 空响应体：抖音等站点的风控表现，给出明确错误而不是 JSON 解析异常
@@ -64,7 +76,7 @@ object Http {
 
     suspend fun getBytes(url: String, headers: Map<String, String> = emptyMap()): ByteArray =
         withContext(Dispatchers.IO) {
-            client.newCall(build(url, headers).build()).execute().use { resp ->
+            call(build(url, headers).build()).execute().use { resp ->
                 if (!resp.isSuccessful) throw HttpException(resp.code, "HTTP ${resp.code}")
                 resp.body?.bytes() ?: ByteArray(0)
             }
@@ -73,7 +85,7 @@ object Http {
     /** HEAD 请求，返回响应头（用于取 set-cookie） */
     suspend fun head(url: String, headers: Map<String, String> = emptyMap()): okhttp3.Headers =
         withContext(Dispatchers.IO) {
-            client.newCall(build(url, headers).head().build()).execute().use { resp ->
+            call(build(url, headers).head().build()).execute().use { resp ->
                 if (resp.code == 444) throw HttpException(444, "HTTP 444")
                 resp.headers
             }
@@ -85,7 +97,7 @@ object Http {
         headers: Map<String, String> = emptyMap()
     ): JSONObject = withContext(Dispatchers.IO) {
         val body = form.toRequestBody("application/x-www-form-urlencoded".toMediaType())
-        client.newCall(build(url, headers).post(body).build()).execute().use { resp ->
+        call(build(url, headers).post(body).build()).execute().use { resp ->
             if (!resp.isSuccessful) throw HttpException(resp.code, "HTTP ${resp.code}")
             JSONObject(resp.body?.string() ?: "{}")
         }
@@ -97,7 +109,7 @@ object Http {
         headers: Map<String, String> = emptyMap()
     ): JSONObject = withContext(Dispatchers.IO) {
         val body = json.toRequestBody("application/json".toMediaType())
-        client.newCall(build(url, headers).post(body).build()).execute().use { resp ->
+        call(build(url, headers).post(body).build()).execute().use { resp ->
             if (!resp.isSuccessful) throw HttpException(resp.code, "HTTP ${resp.code}")
             JSONObject(resp.body?.string() ?: "{}")
         }

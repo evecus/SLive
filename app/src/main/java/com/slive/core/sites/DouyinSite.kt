@@ -20,6 +20,11 @@ import com.slive.danmaku.DouyinDanmakuArgs
 import org.json.JSONObject
 import kotlin.random.Random
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 
 /**
  * 抖音直播，接口逻辑移植自 dart_simple_live。
@@ -41,6 +46,9 @@ class DouyinSite : LiveSite {
          */
         const val DEFAULT_COOKIE =
             "ttwid=1%7CB1qls3GdnZhUov9o2NxOMxxYS2ff6OSvEWbv0ytbES4%7C1680522049%7C280d802d6d478e3e78d0c807f7c487e7ffec0ae4e5fdd6a0fe74c3c6af149511"
+
+        private const val FORCE_REFRESH_MIN_INTERVAL_MS = 10_000L
+        private const val COOLDOWN_MS = 60_000L
 
         /** 匿名 ttwid 缓存 TTL（对齐 MyDouyin liveTTWIDTTL = 30 分钟） */
         private const val ANON_TTWID_TTL_MS = 30 * 60 * 1000L
@@ -68,6 +76,11 @@ class DouyinSite : LiveSite {
     @Volatile
     private var cachedAnonTtwidAt: Long = 0L
 
+    private val ttwidMutex = Mutex()
+    private val statusGate = Semaphore(2)
+    @Volatile
+    private var blockedUntil = 0L
+
     private fun context(): Context = appContext ?: throw CoreError("App 未初始化")
 
     /**
@@ -84,10 +97,12 @@ class DouyinSite : LiveSite {
      * 先 HEAD 再 GET live.douyin.com/，从 Set-Cookie 取 ttwid；30 分钟缓存。
      * forceRefresh=true 时忽略缓存（444/空响应后重试用）。
      */
-    private suspend fun fetchFreshAnonTtwid(forceRefresh: Boolean = false): String {
+    private suspend fun fetchFreshAnonTtwid(forceRefresh: Boolean = false): String = ttwidMutex.withLock {
         val now = System.currentTimeMillis()
-        if (!forceRefresh && cachedAnonTtwid.isNotEmpty() && now - cachedAnonTtwidAt < ANON_TTWID_TTL_MS) {
-            return cachedAnonTtwid
+        // 并发请求只刷新一次：强制刷新时，10 秒内别人刚刷过的值直接复用
+        val ttl = if (forceRefresh) FORCE_REFRESH_MIN_INTERVAL_MS else ANON_TTWID_TTL_MS
+        if (cachedAnonTtwid.isNotEmpty() && now - cachedAnonTtwidAt < ttl) {
+            return@withLock cachedAnonTtwid
         }
         for (useGet in listOf(false, true)) {
             try {
@@ -103,13 +118,14 @@ class DouyinSite : LiveSite {
                     cachedAnonTtwid = fresh
                     cachedAnonTtwidAt = System.currentTimeMillis()
                     android.util.Log.i("slive", "抖音匿名 ttwid 已刷新")
-                    return fresh
+                    return@withLock fresh
                 }
-            } catch (_: Exception) {
-                // HEAD 失败（含 444）继续尝试 GET
+            } catch (e: Exception) {
+                // 444 = 当前出口/指纹已被限制，不再追加请求
+                if (e is Http.HttpException && e.code == 444) break
             }
         }
-        return cachedAnonTtwid.ifEmpty { extractTtwid(DEFAULT_COOKIE) ?: DEFAULT_COOKIE }
+        cachedAnonTtwid.ifEmpty { extractTtwid(DEFAULT_COOKIE) ?: DEFAULT_COOKIE }
     }
 
     /** 默认匿名 Cookie：新鲜 ttwid + __ac_nonce（对齐 MyDouyin liveEnterCookie） */
@@ -132,33 +148,27 @@ class DouyinSite : LiveSite {
     private fun hasCustomCookie(): Boolean = AccountCookies.douyin.trim().isNotEmpty()
 
     /**
-     * 请求封装 + 风控重试（对齐 MyDouyin liveWebGet 的 get(false)/get(true)）：
-     * 首次用当前 cookie；一旦失败（444 / 空响应 / 无有效数据），强制刷新匿名 ttwid 再重试一次。
-     * 无论是否配置自定义 Cookie 都重试——动态 ttwid 同样可能被风控，换 ttwid 是通用解法。
+     * 请求封装 + 风控重试（对齐 MyDouyin liveWebGet）：
+     * 只有 200 空响应体才换新 ttwid 重试一次；444 等错误直接抛出，重试只会加重限流。
+     * 自定义 Cookie 拿不到数据时，仍回退匿名 Cookie 试一次。
      */
     private suspend fun <T> requestWithCustomCookieFallback(
         request: suspend (String) -> T,
         hasData: (T) -> Boolean,
     ): T {
-        val firstResult = try {
+        val first: T? = try {
             request(playbackCookie())
-        } catch (e: Exception) {
+        } catch (e: Http.HttpException) {
+            if (e.code != 200) throw e
             null
         }
-        if (firstResult != null && hasData(firstResult)) return firstResult
-
-        val refreshed = defaultPlaybackCookie(forceRefresh = true)
-        return try {
-            request(refreshed)
-        } catch (e: Exception) {
-            if (firstResult != null) firstResult else throw e
-        }
+        if (first != null && (hasData(first) || !hasCustomCookie())) return first
+        return request(defaultPlaybackCookie(forceRefresh = true))
     }
 
     private suspend fun requestHeaders(cookieValue: String? = null): Map<String, String> {
         val cookie = cookieValue ?: playbackCookie()
         val headers = mutableMapOf(
-            "authority" to DEFAULT_AUTHORITY,
             "referer" to DEFAULT_REFERER,
             "user-agent" to DEFAULT_UA,
         )
@@ -186,9 +196,9 @@ class DouyinSite : LiveSite {
             "&offset=$offset&count=10" +
             "&pc_client_type=1&version_code=170400&version_name=17.4.0" +
             "&cookie_enabled=true&screen_width=1980&screen_height=1080" +
-            "&browser_language=zh-CN&browser_platform=Win32&browser_name=Edge" +
-            "&browser_version=125.0.0.0&browser_online=true&engine_name=Blink" +
-            "&engine_version=125.0.0.0&os_name=Windows&os_version=10" +
+            "&browser_language=zh-CN&browser_platform=Win32&browser_name=Chrome" +
+            "&browser_version=130.0.0.0&browser_online=true&engine_name=Blink" +
+            "&engine_version=130.0.0.0&os_name=Windows&os_version=10" +
             "&cpu_core_num=12&device_memory=8&platform=PC" +
             "&downlink=10&effective_type=4g&round_trip_time=100" +
             "&webid=7382872326016435738"
@@ -206,13 +216,12 @@ class DouyinSite : LiveSite {
         }
 
         val headers = mapOf(
-            "authority" to "www.douyin.com",
             "accept" to "application/json, text/plain, */*",
             "accept-language" to "zh-CN,zh;q=0.9,en;q=0.8",
             "cookie" to dyCookie,
             "priority" to "u=1, i",
             "referer" to "https://www.douyin.com/search/$kw?type=live",
-            "sec-ch-ua" to "\"Microsoft Edge\";v=\"125\", \"Chromium\";v=\"125\", \"Not.A/Brand\";v=\"24\"",
+            "sec-ch-ua" to "\"Chromium\";v=\"130\", \"Google Chrome\";v=\"130\", \"Not?A_Brand\";v=\"99\"",
             "sec-ch-ua-mobile" to "?0",
             "sec-ch-ua-platform" to "\"Windows\"",
             "sec-fetch-dest" to "empty",
@@ -518,7 +527,7 @@ class DouyinSite : LiveSite {
         val uri = "https://live.douyin.com/webcast/room/web/enter/" +
             "?aid=6383&app_name=douyin_web&live_id=1&device_platform=web&language=zh-CN" +
             "&browser_language=zh-CN&browser_platform=Win32&browser_name=Chrome" +
-            "&browser_version=125.0.0.0&web_rid=$webRid&msToken="
+            "&browser_version=130.0.0.0&web_rid=$webRid"
         val requestUrl = JsSignEngine.douyinABogusUrl(context(), uri, DEFAULT_UA)
         return Http.getJson(requestUrl, requestHeader)
     }
@@ -529,7 +538,6 @@ class DouyinSite : LiveSite {
         val result = Http.getText(
             "https://live.douyin.com/$webRid",
             mapOf(
-                "authority" to DEFAULT_AUTHORITY,
                 "referer" to DEFAULT_REFERER,
                 "cookie" to dyCookie,
                 "user-agent" to DEFAULT_UA,
@@ -651,48 +659,51 @@ class DouyinSite : LiveSite {
         return LivePlayUrl(urls = urls.toList())
     }
 
-    /** 按 dart_simple_live 原实现：两路尝试 + 状态容错 + 兜底房间详情 */
+    /**
+     * 开播状态：按 ID 长度只走一条路径；限制并发；遇到 444 后冷却 60 秒不再发请求。
+     * 查不到时抛异常（关注页会保留上一次状态），而不是当作「未开播」。
+     */
     override suspend fun getLiveStatus(roomId: String): Boolean {
         val targetId = roomId.trim()
         if (targetId.isEmpty()) return false
-        var resolvedDetail: LiveRoomDetail? = null
-        return try {
-            val status = tryGetLiveStatus(targetId)
-            if (status == true) return true
-            resolvedDetail = getRoomDetail(targetId)
-            if (resolvedDetail.status) return true
-            if (status != null) return status
-            resolvedDetail.status
-        } catch (e: Exception) {
-            if (e is CoreError && e.statusCode == 444) throw e
-            // 已拿到房间详情时以详情状态为准（详情里含 status==4 的 web_rid 二次确认）
-            resolvedDetail?.status ?: false
+        checkCooldown()
+        return statusGate.withPermit {
+            checkCooldown()
+            try {
+                if (targetId.length <= 16) {
+                    getLiveStatusByWebRid(targetId)
+                } else {
+                    getLiveStatusByRoomId(targetId) ?: throw CoreError("抖音直播状态数据为空")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (e is Http.HttpException && e.code == 444) {
+                    blockedUntil = System.currentTimeMillis() + COOLDOWN_MS
+                    throw CoreError("抖音限制了访问（HTTP 444），请稍后再试", 444)
+                }
+                getRoomDetail(targetId).status
+            }
         }
     }
 
-    /** 依次尝试两种 ID 口径，全部失败返回 null */
-    private suspend fun tryGetLiveStatus(targetId: String): Boolean? {
-        val routes: List<suspend () -> Boolean?> =
-            if (targetId.length <= 16) {
-                listOf({ getLiveStatusByWebRid(targetId) }, { getLiveStatusByRoomId(targetId) })
-            } else {
-                listOf({ getLiveStatusByRoomId(targetId) }, { getLiveStatusByWebRid(targetId) })
-            }
-        for (i in routes.indices) {
-            try {
-                return routes[i]()
-            } catch (e: Exception) {
-                if (e is CoreError && e.statusCode == 444) throw e
-            }
+    private fun checkCooldown() {
+        if (System.currentTimeMillis() < blockedUntil) {
+            throw CoreError("抖音限制了访问（HTTP 444），请稍后再试", 444)
         }
-        return null
     }
 
     private suspend fun getLiveStatusByWebRid(webRid: String): Boolean {
-        val data = getRoomDataByApi(webRid)
-        val rooms = data.optJSONArray("data")
-        if (rooms != null && rooms.length() > 0) return isDouyinLiveStatus(rooms.optJSONObject(0))
-        throw CoreError("抖音直播状态数据为空")
+        val result = requestWithCustomCookieFallback(
+            request = { cookieValue -> requestRoomDataByApi(webRid, cookieValue) },
+            hasData = ::hasWebRoomData,
+        )
+        val data = result.optJSONObject("data") ?: throw CoreError("抖音直播状态数据为空")
+        // room_status != 0 表示已下播（对齐 MyDouyin）
+        if (data.optInt("room_status", 0) != 0) return false
+        val room = data.optJSONArray("data")?.optJSONObject(0)
+            ?: throw CoreError("抖音直播状态数据为空")
+        return isDouyinLiveStatus(room)
     }
 
     /**
@@ -831,7 +842,7 @@ class DouyinSite : LiveSite {
             "?aid=6383&app_name=douyin_web&live_id=1&device_platform=web" +
             "&language=zh-CN&enter_from=link_share&cookie_enabled=true" +
             "&screen_width=1980&screen_height=1080&browser_language=zh-CN" +
-            "&browser_platform=Win32&browser_name=Edge&browser_version=125.0.0.0" +
+            "&browser_platform=Win32&browser_name=Chrome&browser_version=130.0.0.0" +
             "&browser_online=true&count=15&offset=$offset" +
             "&partition=${java.net.URLEncoder.encode(partitionId, "UTF-8")}" +
             "&partition_type=${java.net.URLEncoder.encode(partitionType, "UTF-8")}" +

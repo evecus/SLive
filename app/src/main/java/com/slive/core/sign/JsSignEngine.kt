@@ -143,35 +143,30 @@ object JsSignEngine {
         url: String,
         userAgent: String,
         msToken: String? = null
-    ): String = withContext(Dispatchers.IO) {
-        withEngine { qjs ->
-            ensureScriptFunction(qjs, context, "douyin_abogus.js", "getABogus")
-            val uri = android.net.Uri.parse(url)
-            val params = mutableMapOf<String, String>()
-            uri.queryParameterNames.forEach { params[it] = uri.getQueryParameter(it) ?: "" }
-            val effectiveMsToken = msToken?.trim().takeUnless { it.isNullOrEmpty() }
-                ?: generateMsToken(107)
-            params["msToken"] = effectiveMsToken
-            params.remove("a_bogus")
-            val qb = StringBuilder()
-            params.entries.forEachIndexed { i, e ->
-                if (i > 0) qb.append("&")
-                qb.append(java.net.URLEncoder.encode(e.key, "UTF-8")).append("=")
-                    .append(java.net.URLEncoder.encode(e.value, "UTF-8").replace("+", "%20"))
-            }
-            val unsignedUrl = buildString {
-                append("https://").append(uri.host ?: "live.douyin.com")
-                if (uri.port != -1) append(":").append(uri.port)
-                append(uri.path ?: "")
-                if (qb.isNotEmpty()) append("?").append(qb)
-            }
-            val query = unsignedUrl.substringAfter("?", "")
-            val aBogus = evalExpr(qjs, "getABogus(${jsStr(query)},${jsStr(userAgent)})")
-            if (aBogus.isEmpty()) android.util.Log.e(TAG, "抖音 a_bogus 生成失败（空结果）")
-            val sep = if (query.isEmpty()) "?" else "&"
-            unsignedUrl + sep + "a_bogus=" +
-                java.net.URLEncoder.encode(aBogus, "UTF-8").replace("+", "%20")
+    ): String = withContext(Dispatchers.Default) {
+        val uri = android.net.Uri.parse(url)
+        val params = mutableMapOf<String, String>()
+        uri.queryParameterNames.forEach { params[it] = uri.getQueryParameter(it) ?: "" }
+        // 只带真实的 msToken；随机伪造值反而容易被识别（MyDouyin 直播接口不带）
+        msToken?.trim()?.takeIf { it.isNotEmpty() }?.let { params["msToken"] = it }
+        params.remove("a_bogus")
+        val qb = StringBuilder()
+        params.entries.forEachIndexed { i, e ->
+            if (i > 0) qb.append("&")
+            qb.append(java.net.URLEncoder.encode(e.key, "UTF-8")).append("=")
+                .append(java.net.URLEncoder.encode(e.value, "UTF-8").replace("+", "%20"))
         }
+        val unsignedUrl = buildString {
+            append("https://").append(uri.host ?: "live.douyin.com")
+            if (uri.port != -1) append(":").append(uri.port)
+            append(uri.path ?: "")
+            if (qb.isNotEmpty()) append("?").append(qb)
+        }
+        val query = unsignedUrl.substringAfter("?", "")
+        val aBogus = ABogus.sign(query, userAgent)
+        val sep = if (query.isEmpty()) "?" else "&"
+        unsignedUrl + sep + "a_bogus=" +
+            java.net.URLEncoder.encode(aBogus, "UTF-8").replace("+", "%20")
     }
 
     fun generateMsToken(length: Int): String {
