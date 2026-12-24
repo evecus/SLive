@@ -1,13 +1,13 @@
 name: release
 
 on:
-  workflow_dispatch:
   push:
-    branches: [main, master]
+    tags:
+      - 'v*'
 
 jobs:
   arm64:
-    name: build
+    name: build release
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,6 +31,21 @@ jobs:
           fi
           echo "$KEYSTORE_BASE64" | base64 -d > "${GITHUB_WORKSPACE}/keystore.jks"
           ls -la "${GITHUB_WORKSPACE}/keystore.jks"
+      
+      - name: Set version from tag
+        run: |
+          VERSION_NAME="${GITHUB_REF_NAME#v}"
+          VERSION_CODE="$(printf '%s' "$VERSION_NAME" | tr -cd '0-9' | sed 's/^0*//')"
+          VERSION_CODE="${VERSION_CODE:-0}"
+          if [ -z "$VERSION_NAME" ]; then
+            echo "Invalid tag: $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          sed -i -E "s/^([[:space:]]*versionCode[[:space:]]*=[[:space:]]*).*/\1${VERSION_CODE}/" app/build.gradle.kts
+          sed -i -E "s/^([[:space:]]*versionName[[:space:]]*=[[:space:]]*).*/\1\"${VERSION_NAME}\"/" app/build.gradle.kts
+          grep -nE 'versionCode|versionName' app/build.gradle.kts
 
       - name: Assemble Release APK
         env:
@@ -45,10 +60,11 @@ jobs:
       - name: Move and rename APK
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/release/*.apk out/SLive-release.apk
+          cp app/build/outputs/apk/release/*.apk out/SLive-release-${{ env.VERSION_NAME }}.apk
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: test
+          tag_name: ${{ github.ref_name }}
+          name: Slive ${{ github.ref_name }}
           files: out/*.apk

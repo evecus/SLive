@@ -1,9 +1,9 @@
-name: test
+name: build
 
 on:
   workflow_dispatch:
  # push:
- #   branches: [main, master]
+   # branches: [main, master]
 
 jobs:
   arm64:
@@ -21,18 +21,35 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Assemble Debug APK
+      - name: Decode keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "KEYSTORE_BASE64 secret is empty" >&2
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "${GITHUB_WORKSPACE}/keystore.jks"
+          ls -la "${GITHUB_WORKSPACE}/keystore.jks"
+
+      - name: Assemble Release APK
+        env:
+          STORE_FILE: ${{ github.workspace }}/keystore.jks
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          ./gradlew assembleRelease --stacktrace
 
       - name: Move and rename APK
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/debug/*.apk out/SLive-debug.apk
+          cp app/build/outputs/apk/release/*.apk out/SLive-release.apk
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: test
+          prerelease: true
           files: out/*.apk
