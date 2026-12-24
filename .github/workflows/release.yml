@@ -66,5 +66,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: Slive ${{ github.ref_name }}
+          name: SLive ${{ github.ref_name }}
           files: out/*.apk
